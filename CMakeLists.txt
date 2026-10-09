@@ -8,6 +8,7 @@ set(EXTERNAL_INSTALL_DIR "${CMAKE_CURRENT_BINARY_DIR}/install")
 include(FetchContent)
 
 # ----- QD -----
+message(STATUS "Fetching QD library...")
 FetchContent_Declare(
     src_qd
     URL "https://github.com/BL-highprecision/QD/archive/refs/tags/v2.3.24.tar.gz"
@@ -43,6 +44,7 @@ set_target_properties(lib_qd PROPERTIES
 target_link_libraries(lib_qd INTERFACE m)  # DEV: math library
 
 # ----- SOFA -----
+message(STATUS "Fetching SOFA library...")
 FetchContent_Declare(
     src_sofa
     URL "https://www.iausofa.org/s/sofa_c-20231011tar.gz"
@@ -55,7 +57,7 @@ set(SOFA_INCLUDE_DIR "${EXTERNAL_INSTALL_DIR}/include")
 
 file(MAKE_DIRECTORY "${SOFA_INCLUDE_DIR}")  # DEV: for CMake target
 
-# DEV: see QD install instructions
+# DEV: see SOFA install instructions
 add_custom_command(
     OUTPUT "${SOFA_LIBRARY}"
     COMMAND make 
@@ -73,6 +75,37 @@ set_target_properties(lib_sofa PROPERTIES
     INTERFACE_INCLUDE_DIRECTORIES "${SOFA_INCLUDE_DIR}"
 )
 
+# ----- CSPICE -----
+message(STATUS "Fetching CSPICE library...")
+FetchContent_Declare(
+    src_cspice
+    URL "https://naif.jpl.nasa.gov/pub/naif/toolkit//C/PC_Linux_GCC_64bit/packages/cspice.tar.Z"
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+)
+FetchContent_MakeAvailable(src_cspice)  
+
+set(CSPICE_LIBRARY     "${EXTERNAL_INSTALL_DIR}/lib/cspice.a")  # WARN: prefix lib ommited...
+set(CSPICE_INCLUDE_DIR "${EXTERNAL_INSTALL_DIR}/include")
+
+add_custom_command(
+    OUTPUT "${CSPICE_LIBRARY}"
+	COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different 
+			"${src_cspice_SOURCE_DIR}/lib"
+			"${EXTERNAL_INSTALL_DIR}/lib" 
+    COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different
+            "${src_cspice_SOURCE_DIR}/include"
+            "${EXTERNAL_INSTALL_DIR}/include/cspice"
+    COMMENT "Move CSPICE prebuilt library..."
+)
+add_custom_target(prepare_cspice_target DEPENDS "${CSPICE_LIBRARY}")
+
+add_library(lib_cspice STATIC IMPORTED GLOBAL)
+add_dependencies(lib_cspice prepare_cspice_target)
+set_target_properties(lib_cspice PROPERTIES
+    IMPORTED_LOCATION "${CSPICE_LIBRARY}"
+    INTERFACE_INCLUDE_DIRECTORIES "${CSPICE_INCLUDE_DIR}"
+)
+
 # ===== BUILD PROJECT =====
 configure_file(config.h.in config.h)
 
@@ -84,3 +117,6 @@ target_link_libraries(test_qd PRIVATE lib_qd)
 
 add_executable(test_sofa test_sofa.cpp)
 target_link_libraries(test_sofa PRIVATE lib_sofa)
+
+add_executable(test_cspice test_cspice.cpp)
+target_link_libraries(test_cspice PRIVATE lib_cspice)
