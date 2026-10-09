@@ -1,0 +1,4 @@
+- [SPICE toolkit](https://naif.jpl.nasa.gov/naif/toolkit.html)
+- [SOFA](https://www.iausofa.org/2023-10-11c#documentation)
+- [QD](https://github.com/BL-highprecision/QD)
+- [RK Butcher table](https://github.com/zachetienne/nrpytutorial/blob/master/Tutorial-RK_Butcher_Table_Dictionary.ipynb)

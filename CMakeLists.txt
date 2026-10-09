@@ -42,7 +42,36 @@ set_target_properties(lib_qd PROPERTIES
 
 target_link_libraries(lib_qd INTERFACE m)  # DEV: math library
 
-# ----- ... -----
+# ----- SOFA -----
+FetchContent_Declare(
+    src_sofa
+    URL "https://www.iausofa.org/s/sofa_c-20231011tar.gz"
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+)
+FetchContent_MakeAvailable(src_sofa)
+
+set(SOFA_LIBRARY     "${EXTERNAL_INSTALL_DIR}/lib/libsofa_c.a")
+set(SOFA_INCLUDE_DIR "${EXTERNAL_INSTALL_DIR}/include")
+
+file(MAKE_DIRECTORY "${SOFA_INCLUDE_DIR}")  # DEV: for CMake target
+
+# DEV: see QD install instructions
+add_custom_command(
+    OUTPUT "${SOFA_LIBRARY}"
+    COMMAND make 
+    COMMAND make INSTALL_DIR="${EXTERNAL_INSTALL_DIR}" install
+    WORKING_DIRECTORY "${src_sofa_SOURCE_DIR}/20231011/c/src"  # NOTICE
+    COMMENT "Building SOFA library via their Makefile..."
+)
+add_custom_target(build_sofa_target DEPENDS "${SOFA_LIBRARY}")
+
+add_library(lib_sofa STATIC IMPORTED GLOBAL)
+add_dependencies(lib_sofa build_sofa_target)
+
+set_target_properties(lib_sofa PROPERTIES
+    IMPORTED_LOCATION "${SOFA_LIBRARY}"
+    INTERFACE_INCLUDE_DIRECTORIES "${SOFA_INCLUDE_DIR}"
+)
 
 # ===== BUILD PROJECT =====
 configure_file(config.h.in config.h)
@@ -52,3 +81,6 @@ target_include_directories(hw PRIVATE "${PROJECT_BINARY_DIR}")
 
 add_executable(test_qd test_qd.cpp)
 target_link_libraries(test_qd PRIVATE lib_qd)
+
+add_executable(test_sofa test_sofa.cpp)
+target_link_libraries(test_sofa PRIVATE lib_sofa)
