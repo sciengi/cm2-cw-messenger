@@ -107,11 +107,6 @@ set_target_properties(lib_cspice PROPERTIES
 )
 
 # ===== BUILD PROJECT =====
-configure_file(config.h.in config.h)
-
-add_executable(hw cm2-cw-messenger.cpp)
-target_include_directories(hw PRIVATE "${PROJECT_BINARY_DIR}")
-
 add_executable(test_qd test_qd.cpp)
 target_link_libraries(test_qd PRIVATE lib_qd)
 
