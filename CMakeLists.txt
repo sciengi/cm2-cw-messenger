@@ -1,6 +1,9 @@
 cmake_minimum_required(VERSION 3.24)
 project(cm2-cw-messenger VERSION 0.1)
 
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
 # ===== EXTERNAL LIBRARIES SETUP =====
 
 set(EXTERNAL_INSTALL_DIR "${CMAKE_CURRENT_BINARY_DIR}/install")
@@ -115,3 +118,10 @@ target_link_libraries(test_sofa PRIVATE lib_sofa)
 
 add_executable(test_cspice test_cspice.cpp)
 target_link_libraries(test_cspice PRIVATE lib_cspice)
+
+include_directories(
+	${CMAKE_CURRENT_SOURCE_DIR}/ode
+)
+
+add_executable(stage1_calculate_orbit stage1_calculate_orbit.cpp ode/rk8.cpp)
+target_link_libraries(stage1_calculate_orbit PRIVATE lib_cspice)
