@@ -1,2 +1,26 @@
+
+# CMake build directories
 /build/
+/cmake-build-*/
+/out/
+
+# Local ephemerides and teacher resources
 /eph/
+
+# Compiled files
+*.o
+*.obj
+*.a
+*.so
+*.dll
+*.exe
+
+# IDE settings
+.idea/
+.vscode/
+
+# Temporary files
+*.swp
+*.swo
+*~
+.DS_Store
