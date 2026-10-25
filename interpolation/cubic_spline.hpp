@@ -11,38 +11,39 @@ struct IInterpolant {
 // TODO(extra): restore Piecewise Linear Interpolation and refactor module with "Template method pattern"
 
 
-/** @brief Cubic spline interpolation with natural boundary condition implementation. */
+/** @brief Implementation of the Cubic spline interpolation with natural boundary condition. */
 class CubicSplineInterpolant : public IInterpolant {
+public:
+	/** @warning Suppose that argument values sorted in ascending order. */
+	CubicSplineInterpolant(std::span<const double> x_val, std::span<const double> f_val);
+	
+	double GetLeftBorder();
+	
+	double GetRightBorder();
+	
+	bool IsInInterpolationInteval(double x);
+	
+	/** @brief Computes interpolant at given point `x`, if `x` not in interpolation interval, returns NaN. */
+	double operator()(double x);
+	
 private:
 	std::vector<double> m_x;
 	std::vector<double> m_coeffs_mat;
 	
 private:
 	/** 
-	* @brief Find cubic splines coefficients.
-	* @note Source of algorithm see []() 
+	* @brief Finds cubic spline coefficients.
+	* @note Pseudocode of algorithm see "Numerical Analysis, Richard L. Burden and J. Douglas Faires", p. 147 
 	*/
 	void FindCoeffs(std::span<const double> x_val, std::span<const double> f_val);
 
+	/** @brief Transpose `m_coeffs_mat`. */
 	void PrepareCoeffs();
 	
 	/** @warning Suppose that IsInInterpolationInterval is true. */
 	size_t FindIntervalOfPoint(double x);
 	
 	double ComputeCubicAtInterval(size_t interval_index, double x);
-	
-public:
-	/** @warning Suppose that argument values sorted in ascending order. */
-	CubicSplineInterpolant(std::span<const double> x_val, std::span<const double> f_val);
-	
-	double GetLeftBorder();
-	double GetRightBorder();
-	bool IsInInterpolationInteval(double x);
-	
-	/** 
-	 * @brief 
-	 */
-	double operator()(double x);
 };
 
 #endif
