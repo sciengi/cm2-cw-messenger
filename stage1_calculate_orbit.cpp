@@ -32,7 +32,10 @@ void GetBodyState(const char* target, std::vector<double>& state, const char* ob
 
 
 /** @brief Compute MESSENGER state vector derivative. */
-void Derivative(const std::vector<double>& state, std::vector<double>& derivative) {
+void Derivative(const std::vector<double>& state, double t, std::vector<double>& derivative) {
+	(void)t;
+	(void)state;
+	(void)derivative;
 	
 	// TODO: copy velocity from state to derivative
 	// TODO: compute Newtonian accelerations
@@ -77,7 +80,7 @@ int main() {
 		// - will be changed to [from; to] format
 		// - will use solvers with adaptive step
 		
-		solver.Step(ET_STEP);
+		solver.Step(et, ET_STEP);
 		et += ET_STEP;
 	
 		GetBodyState("MESSENGER", ref_state, "Mercury", et);

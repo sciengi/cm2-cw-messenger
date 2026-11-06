@@ -1,49 +1,59 @@
 #include "ode.hpp"
 #include "dp8_coefficients.hpp"
+
 #include <algorithm>
+#include <cmath>
 #include <stdexcept>
-// TODO: implement RK8
+#include <utility>
 
-RK8::RK8(state_t& state, derivative_f derivative, double delta) : state(state), F(derivative), delta(delta){
-    if (delta < 0 || !F){
-        throw std::invalid_argument("Неверные аргументы интегратора.");
+RK8::RK8(state_t& state, derivative_f derivative)
+    : state_(state),
+      derivative_(std::move(derivative)),
+      dimension_(state.size()),
+      stageDerivatives_(dp8::stageCount, state_t(dimension_)),
+      tempState_(dimension_) {
+    if (dimension_ == 0) {
+        throw std::invalid_argument("State must not be empty");
     }
-
-	k.resize(stages);
-
-    for(size_t i = 0; i < stages; i++){
-        k[i].resize(state.size());
+    if (!derivative_) {
+        throw std::invalid_argument("Derivative function must be provided");
     }
-
-    temp_state.resize(state.size());
 }
 
-void RK8::updateTempState(size_t i){
-
-    size_t n = temp_state.size();
-
-    for(size_t j = 0; j < i; j++){
-        double coeff = delta * a[i][j];
-        for(size_t l = 0; l < n; l++){
-            temp_state[l] += coeff * k[j][l];
+void RK8::UpdateTempState(std::size_t stage, double step) {
+    std::copy(state_.begin(), state_.end(), tempState_.begin());
+    for (std::size_t j = 0; j < stage; ++j) {
+        const double coeff = step * dp8::a[stage][j];
+        for (std::size_t component = 0; component < dimension_; ++component) {
+            tempState_[component] += coeff * stageDerivatives_[j][component];
         }
     }
 }
 
-
-
-void RK8::Step(double t) {
-
-	for(size_t i = 0; i < stages; i++){
-        temp_state = state;
-        updateTempState(i);
-        F(temp_state, t + c[i] * delta, k[i]);
+void RK8::Step(double t, double step) {
+    if (!std::isfinite(t)) {
+        throw std::invalid_argument("Current time must be finite");
     }
-    
-    for(size_t l = 0; l < temp_state.size(); l++){
-        for(size_t j = 0; j < k.size(); j++){
-            state[l] += delta * b[j] * k[j][l];
+    if (!std::isfinite(step) || step <= 0.0) {
+        throw std::invalid_argument("Step must be finite and positive");
+    }
+    if (state_.size() != dimension_) {
+        throw std::logic_error("State dimension changed after solver construction");
+    }
+
+    for (std::size_t i = 0; i < dp8::stageCount; ++i) {
+        UpdateTempState(i, step);
+        derivative_(tempState_, t + dp8::c[i] * step, stageDerivatives_[i]);
+        if (stageDerivatives_[i].size() != dimension_) {
+            throw std::logic_error("Derivative dimension mismatch");
         }
     }
-   
+
+    for (std::size_t component = 0; component < dimension_; ++component) {
+        double increment = 0.0;
+        for (std::size_t i = 0; i < dp8::stageCount; ++i) {
+            increment += dp8::b[i] * stageDerivatives_[i][component];
+        }
+        state_[component] += step * increment;
+    }
 }
