@@ -36,7 +36,7 @@ enum class GravityModel {
     EIH
 };
 
-constexpr GravityModel MODEL = GravityModel::EIH;
+constexpr GravityModel MODEL = GravityModel::Newton;
 
 const char*  REF_KERNEL  = "eph/msgr_final.bsp"; 
 const char*  BASE_KERNEL = "eph/de442t.bsp";
@@ -44,7 +44,7 @@ const double c = 299792.458;
 const double one_div_c2 = 1 / (c * c);
 const double INITIAL_ET = 354398178.186; // 2455646.83 JD
 const double ET_STEP    = 60.0; // sec
-const double RUN_HOURS  = 24.0;
+const double RUN_HOURS  = 20.0;
 const size_t STATE_LEN  = 6;
 
 /** 
