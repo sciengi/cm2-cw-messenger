@@ -120,8 +120,10 @@ add_executable(test_cspice test_cspice.cpp)
 target_link_libraries(test_cspice PRIVATE lib_cspice)
 
 include_directories(
-	${CMAKE_CURRENT_SOURCE_DIR}/ode
+	${CMAKE_CURRENT_SOURCE_DIR}
 )
+
+add_executable(test_cubic_spline test_cubic_spline.cpp interpolation/cubic_spline.cpp)
 
 add_executable(stage1_calculate_orbit stage1_calculate_orbit.cpp ode/rk8.cpp)
 target_link_libraries(stage1_calculate_orbit PRIVATE lib_cspice)
