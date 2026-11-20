@@ -110,18 +110,28 @@ set_target_properties(lib_cspice PROPERTIES
 )
 
 # ===== BUILD PROJECT =====
-add_executable(test_qd test_qd.cpp)
+
+# TEST
+
+add_executable(test_qd test/test_qd.cpp)
 target_link_libraries(test_qd PRIVATE lib_qd)
 
-add_executable(test_sofa test_sofa.cpp)
+add_executable(test_sofa test/test_sofa.cpp)
 target_link_libraries(test_sofa PRIVATE lib_sofa)
 
-add_executable(test_cspice test_cspice.cpp)
+add_executable(test_cspice test/test_cspice.cpp)
 target_link_libraries(test_cspice PRIVATE lib_cspice)
 
-include_directories(
-	${CMAKE_CURRENT_SOURCE_DIR}/ode
+add_executable(test_rk8 test/test_rk8.cpp ode/rk8.cpp)
+target_include_directories(test_rk8 PRIVATE
+	${CMAKE_CURRENT_SOURCE_DIR}
 )
+
+
+# STAGES
 
 add_executable(stage1_calculate_orbit stage1_calculate_orbit.cpp ode/rk8.cpp)
 target_link_libraries(stage1_calculate_orbit PRIVATE lib_cspice)
+target_include_directories(stage1_calculate_orbit PRIVATE
+	${CMAKE_CURRENT_SOURCE_DIR}
+)
