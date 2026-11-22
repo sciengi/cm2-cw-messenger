@@ -122,8 +122,8 @@ target_link_libraries(test_sofa PRIVATE lib_sofa)
 add_executable(test_cspice test/test_cspice.cpp)
 target_link_libraries(test_cspice PRIVATE lib_cspice)
 
-add_executable(test_cubic_spline test_cubic_spline.cpp interpolation/cubic_spline.cpp)
-target_include_directories(test_rk8 PRIVATE
+add_executable(test_cubic_spline test/test_cubic_spline.cpp interpolation/cubic_spline.cpp)
+target_include_directories(test_cubic_spline PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}
 )
 

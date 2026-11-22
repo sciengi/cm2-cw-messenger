@@ -257,9 +257,6 @@ int main() {
 	double et = INITIAL_ET, rms = 0.0;
 	std::vector<double> ref_state(STATE_LEN);
 	for (size_t i = 0; i < RUN_HOURS * 60 * 60 / ET_STEP; ++i) {
-		// WARNING:
-		// - will be changed to [from; to] format
-		// - will use solvers with adaptive step
 		
 		solver.Step(et, ET_STEP);
 		et += ET_STEP;
@@ -267,10 +264,8 @@ int main() {
 		GetBodyState("MESSENGER", ref_state, "Mercury", et);
 		rms = RootMeanSquare(state, ref_state);
 
-		std::cout << std::setprecision(16) << et << ' ' << state << ref_state << ' ' << rms << '\n'; // FIXME: scientific notation lose precision
+		std::cout << std::setprecision(16) << et << ' ' << state << ref_state << ' ' << rms << '\n';
 	}
-	
-	// TEST: |RMS| <= 1700m // TODO: later by python
 }
 
 
