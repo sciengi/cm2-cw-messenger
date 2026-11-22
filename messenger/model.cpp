@@ -5,7 +5,6 @@
 
 #include <messenger/model.hpp>
 #include <math/vec_ops.hpp>
-
 using namespace vec_ops;
 
 
@@ -122,6 +121,18 @@ std::vector<double> ComputeEihAcceleration(const std::vector<double>& target_ssb
 namespace messenger_model {
 
 void GetBodyState(const char* target, std::vector<double>& state, const char* observer, double obs_et) {
+	static bool is_kernel_furnished_once = false; 
+	
+	if (!is_kernel_furnished_once) {	
+		const char*  REF_KERNEL  = "eph/msgr_final.bsp"; 
+		const char*  BASE_KERNEL = "eph/de442t.bsp";
+		
+		furnsh_c(REF_KERNEL);
+		furnsh_c(BASE_KERNEL);
+		
+		is_kernel_furnished_once = true;	
+	}
+	
 	double dummy_lt;
 	// TODO: add interpolation here if SPK has gap
 	spkezr_c(target, obs_et, "J2000", "NONE", observer, state.data(), &dummy_lt);

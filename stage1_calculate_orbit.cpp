@@ -7,18 +7,12 @@
 #include <iostream>
 #include <iomanip>
 
-#include <cspice/SpiceUsr.h>
-
 #include <ode/ode.hpp>
 #include <messenger/model.hpp>
 using namespace messenger_model;
 #include <math/vec_ops.hpp>
 using vec_ops::RootMeanSquare;
 
-
-
-const char*  REF_KERNEL  = "eph/msgr_final.bsp"; 
-const char*  BASE_KERNEL = "eph/de442t.bsp";
 
 const double INITIAL_ET = 354398178.186; // 2455646.83 JD
 const double ET_STEP    = 60.0; // sec
@@ -32,10 +26,7 @@ std::ostream& operator<<(std::ostream& stream, const std::vector<T>& data) {
 }
 
 int main() {
-	
-	furnsh_c(REF_KERNEL);
-	furnsh_c(BASE_KERNEL);
-	
+		
 	std::vector<double> state(STATE_LEN);
 	GetBodyState("MESSENGER", state, "Mercury", INITIAL_ET);
 	// NOTICE: with furnished BASE_KERNEL can compute state_MES^SSB  

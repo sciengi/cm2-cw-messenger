@@ -7,8 +7,6 @@
 #include <iostream>
 #include <vector>
 
-#include <cspice/SpiceUsr.h>
-
 #include <interpolation/cubic_spline.hpp>
 
 
@@ -22,6 +20,8 @@ double SolveLightTimeEquation(
 ) {
 	// TODO: implement it
 	// TODO: add relativistic, #16
+	
+	return 0.0;
 }
 
 // TODO: move stage1 to function, use it here -> ComputeRawMessengerStates...
@@ -51,13 +51,13 @@ BodyPosition ComputeDsnPosition(/* ... */) {
 
 int main() {
 
-	const char*  BASE_KERNEL = "eph/de442t.bsp";
-	furnsh_c(BASE_KERNEL);
-
 	const double MES_INITIAL_ET = 354398178.186; // 2455646.83 JD
 	const double MES_ET_STEP    = 60.0;          // sec
 	const double MES_RUN_HOURS  = 20.0;		
 	auto messenger_pos = ComputeMessengerOrbit(/* ... */); // SSB
+	
+	const char* DSN_INFO_FILE = "eph/stations_19jul2013.txt";
+	const char* EOP2_FILE     = "eph/eop2.txt";
 	auto dsn_pos       = ComputeDsnPosition(/* ... */);  // SSB
 
 	const double LTE_INITIAL_ET = MES_INITIAL_ET; // WARN: add an offset +smth
