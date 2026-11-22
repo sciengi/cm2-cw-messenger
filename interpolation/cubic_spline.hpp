@@ -3,9 +3,10 @@
 
 #include <vector>
 #include <span>
+#include <initializer_list>
 
 struct IInterpolant {
-	virtual double operator()(double arg) = 0;
+	virtual double operator()(double x) = 0;
 };
 
 // TODO(extra): restore Piecewise Linear Interpolation and refactor module with "Template method pattern"
@@ -44,6 +45,30 @@ private:
 	size_t FindIntervalOfPoint(double x);
 	
 	double ComputeCubicAtInterval(size_t interval_index, double x);
+};
+
+
+/** @brief Owns several interpolants which should be interpreted as a single whole. */
+struct CompositeInterpolant {
+	std::vector<IInterpolant*> components;
+	
+	CompositeInterpolant(std::initializer_list<IInterpolant*> components);
+	
+	~CompositeInterpolant();
+	
+	void operator()(double t, std::vector<double>& res) const;
+	
+	size_t Size() const;
+	
+	size_t GetLeastLeftBorder() const;
+	
+	size_t GetLeastRightBorder() const;
+	
+	bool IsInInterpolationInteval(double x) const;
+	
+	// TODO: 
+	// - check smart pointers for this class
+	// - what about mutability of concrete object?
 };
 
 #endif
