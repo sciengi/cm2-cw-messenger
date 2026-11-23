@@ -31,7 +31,7 @@ enum class GravityModel {
     EIH
 };
 
-constexpr GravityModel MODEL = GravityModel::Newton;
+constexpr GravityModel MODEL = GravityModel::EIH;
 
 const double c = 299792.458;
 const double one_div_c2 = 1 / (c * c);
