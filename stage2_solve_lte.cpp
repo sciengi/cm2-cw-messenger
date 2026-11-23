@@ -24,13 +24,12 @@ double SolveLightTimeEquation(
 	return 0.0;
 }
 
-// TODO: move stage1 to function, use it here -> ComputeRawMessengerStates...
-
 BodyPosition ComputeMessengerOrbit(/* ... */) {
 	
-	// TODO: add flag to return reative SSB or Mercury
-	// TODO: call stage1 -> move to function
-	// TODO: create on heap interpolants for each position coordinate
+	// Q: add flag to return relative SSB or Mercury?
+	// TODO: fill matrix by OrbitStateGenerator
+	// TODO: transpose it
+	// TODO: interpolate each row -> interpolant of each coordinates
 	// TODO: return CompositeInterpolant
 	
 	return {};
