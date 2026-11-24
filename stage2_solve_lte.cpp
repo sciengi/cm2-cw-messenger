@@ -8,6 +8,7 @@
 #include <vector>
 
 #include <interpolation/cubic_spline.hpp>
+#include <messenger/orbit.hpp>
 
 
 using BodyPosition = CompositeInterpolant;
