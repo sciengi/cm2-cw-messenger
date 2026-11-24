@@ -1,0 +1,84 @@
+#ifndef MESSENGER_ORBIT_HPP
+#define MESSENGER_ORBIT_HPP
+
+/** 
+ * @file
+ * @brief Routines to obtain Messenger orbit in some form.
+ */
+
+#include <vector>
+#include <concepts>
+#include <cassert>
+
+#include <ode/ode.hpp>
+#include <messenger/model.hpp>
+
+ /** @brief Messenger state sequence generator. */
+template <std::derived_from<IOdeSolver> OdeSolver>
+class OrbitStateSequence {
+public:
+	using State = std::vector<double>;
+ 	
+private:
+	State& m_state;
+	double m_init_et;
+	double m_current_et;
+	double m_delta_sec;
+	size_t m_end_step;
+	OdeSolver m_solver;
+ 		
+private:
+ 	/** 
+ 	 * @brief Forward iterator for use in foreach loop.
+ 	 * @warning Nested iteration over one object will break iterators, sequential iteration available. 
+ 	 */
+ 	class Iterator {
+ 	private:
+ 		OrbitStateSequence& m_seq;
+ 		size_t m_current_step;
+ 		
+ 	public:
+ 		Iterator(OrbitStateSequence& seq, size_t initial_step)
+		: m_seq(seq), m_current_step(initial_step) {}
+ 		
+ 		const State& operator*() const { return m_seq.m_state; }
+ 		
+ 		Iterator& operator++() {
+			++m_current_step;
+			m_seq.m_current_et = m_seq.m_init_et + m_current_step * m_seq.m_delta_sec;
+			m_seq.m_solver.Step(m_seq.m_current_et, m_seq.m_delta_sec);
+			return *this;
+		}
+ 		
+ 		bool operator!=(const Iterator& other) const { return (*this).m_current_step != other.m_current_step; }
+ 	};
+ 	
+ public:
+ 	/** 
+ 	 * @brief 
+	 * 
+ 	 * @param[in,out] initial_state Initial state for initial value problem and buffer to obtain result on iteration.
+	 * @param[in] initial_et Time of @p initial_state.
+	 * @param[in] delta Time step in seconds for ode solver.
+	 * @param[in] hours Amount of hours to obtain orbit since @p initial_state.
+ 	 */
+	OrbitStateSequence(State& initial_state, double initial_et, double delta, double hours)
+	: m_state(initial_state), m_init_et(initial_et), m_current_et(initial_et), 
+	 	  m_delta_sec(delta), m_end_step(hours * 3600 / delta),
+	 	  m_solver(initial_state, messenger_model::Derivative) {
+	 		
+			assert(m_state.size() == messenger_model::STATE_LEN);
+	}
+
+	/** @brief Return current iteration state time (ET). */
+ 	double GetCurrentTime() const { return m_current_et; }
+	
+	Iterator begin() {
+		m_current_et = m_init_et;  // NOTICE
+		return {*this, 0}; 
+	}
+	
+	Iterator end() { return {*this, m_end_step}; }
+};
+ 
+#endif

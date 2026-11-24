@@ -7,9 +7,8 @@
 #include <iostream>
 #include <vector>
 
-#include <cspice/SpiceUsr.h>
-
 #include <interpolation/cubic_spline.hpp>
+#include <messenger/orbit.hpp>
 
 
 using BodyPosition = CompositeInterpolant;
@@ -22,15 +21,16 @@ double SolveLightTimeEquation(
 ) {
 	// TODO: implement it
 	// TODO: add relativistic, #16
+	
+	return 0.0;
 }
-
-// TODO: move stage1 to function, use it here -> ComputeRawMessengerStates...
 
 BodyPosition ComputeMessengerOrbit(/* ... */) {
 	
-	// TODO: add flag to return reative SSB or Mercury
-	// TODO: call stage1 -> move to function
-	// TODO: create on heap interpolants for each position coordinate
+	// Q: add flag to return relative SSB or Mercury?
+	// TODO: fill matrix by OrbitStateGenerator
+	// TODO: transpose it
+	// TODO: interpolate each row -> interpolant of each coordinates
 	// TODO: return CompositeInterpolant
 	
 	return {};
@@ -51,13 +51,13 @@ BodyPosition ComputeDsnPosition(/* ... */) {
 
 int main() {
 
-	const char*  BASE_KERNEL = "eph/de442t.bsp";
-	furnsh_c(BASE_KERNEL);
-
 	const double MES_INITIAL_ET = 354398178.186; // 2455646.83 JD
 	const double MES_ET_STEP    = 60.0;          // sec
 	const double MES_RUN_HOURS  = 20.0;		
 	auto messenger_pos = ComputeMessengerOrbit(/* ... */); // SSB
+	
+	const char* DSN_INFO_FILE = "eph/stations_19jul2013.txt";
+	const char* EOP2_FILE     = "eph/eop2.txt";
 	auto dsn_pos       = ComputeDsnPosition(/* ... */);  // SSB
 
 	const double LTE_INITIAL_ET = MES_INITIAL_ET; // WARN: add an offset +smth

@@ -10,7 +10,7 @@ struct IInterpolant {
 };
 
 // TODO(extra): restore Piecewise Linear Interpolation and refactor module with "Template method pattern"
-
+// TODO: check incremental cubic spline build
 
 /** @brief Implementation of the Cubic spline interpolation with natural boundary condition. */
 class CubicSplineInterpolant : public IInterpolant {
@@ -47,6 +47,7 @@ private:
 	double ComputeCubicAtInterval(size_t interval_index, double x);
 };
 
+// TODO: implement CompositeInterpolant as "Composite" pattern
 
 /** @brief Owns several interpolants which should be interpreted as a single whole. */
 struct CompositeInterpolant {

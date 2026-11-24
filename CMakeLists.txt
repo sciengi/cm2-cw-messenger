@@ -132,10 +132,23 @@ target_include_directories(test_rk8 PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}
 )
 
+# MODULES
+
+add_library(math math/vec_ops.cpp)
+target_include_directories(math PRIVATE
+	${CMAKE_CURRENT_SOURCE_DIR}
+)
+
+add_library(messenger_model messenger/model.cpp)
+target_include_directories(messenger_model PRIVATE
+	${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(messenger_model PRIVATE math lib_cspice)
+
 # STAGES
 
 add_executable(stage1_calculate_orbit stage1_calculate_orbit.cpp ode/rk8.cpp)
-target_link_libraries(stage1_calculate_orbit PRIVATE lib_cspice)
+target_link_libraries(stage1_calculate_orbit PRIVATE lib_cspice messenger_model math)
 target_include_directories(stage1_calculate_orbit PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}
 )
