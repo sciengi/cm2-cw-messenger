@@ -152,3 +152,18 @@ target_link_libraries(stage1_calculate_orbit PRIVATE lib_cspice messenger_model 
 target_include_directories(stage1_calculate_orbit PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}
 )
+
+add_executable(stage2_solve_lte
+    stage2_solve_lte.cpp
+    ode/rk8.cpp
+    interpolation/cubic_spline.cpp
+)
+target_include_directories(stage2_solve_lte PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(stage2_solve_lte PRIVATE
+    messenger_model
+    math
+    lib_cspice
+    lib_sofa
+)

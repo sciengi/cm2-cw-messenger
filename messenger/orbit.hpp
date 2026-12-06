@@ -43,10 +43,10 @@ private:
  		
  		const State& operator*() const { return m_seq.m_state; }
  		
- 		Iterator& operator++() {
+		Iterator& operator++() {
+			m_seq.m_solver.Step(m_seq.m_current_et, m_seq.m_delta_sec);
 			++m_current_step;
 			m_seq.m_current_et = m_seq.m_init_et + m_current_step * m_seq.m_delta_sec;
-			m_seq.m_solver.Step(m_seq.m_current_et, m_seq.m_delta_sec);
 			return *this;
 		}
  		
