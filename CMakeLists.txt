@@ -24,15 +24,16 @@ set(QD_INCLUDE_DIR "${EXTERNAL_INSTALL_DIR}/include")
 
 file(MAKE_DIRECTORY "${QD_INCLUDE_DIR}")  # DEV: for CMake target
 
-# DEV: see QD install instructions
+# Install only the QD library and headers. The top-level Makefile builds a PDF.
 add_custom_command(
     OUTPUT "${QD_LIBRARY}"
     COMMAND autoreconf -i
-    COMMAND ./configure --prefix="${EXTERNAL_INSTALL_DIR}" --enable-static --disable-shared --disable-fortran
-    COMMAND make
-    COMMAND make install
+    COMMAND ./configure "--prefix=${EXTERNAL_INSTALL_DIR}" --enable-static --disable-shared --disable-fortran
+    COMMAND make -C src install
+    COMMAND make -C include install
     WORKING_DIRECTORY "${src_qd_SOURCE_DIR}"
     COMMENT "Building QD library via Autotools..."
+    VERBATIM
 )
 add_custom_target(build_qd_target DEPENDS "${QD_LIBRARY}")
 
@@ -166,4 +167,5 @@ target_link_libraries(stage2_solve_lte PRIVATE
     math
     lib_cspice
     lib_sofa
+    lib_qd
 )

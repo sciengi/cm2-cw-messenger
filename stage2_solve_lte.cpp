@@ -1,4 +1,3 @@
-
 /**
  * @file 
  * @brief Stage 2: solution of Light-Time equations
@@ -20,7 +19,7 @@
 #include <stdexcept>
 #include <string>
 #include <sofa.h>
-#include <numbers>
+#include <qd/qd_real.h>
 #include <cmath>
 #include <algorithm>
 #include <map>
@@ -60,10 +59,10 @@ DsnStation ReadDsnStation(const char* path, int station_id) {
 
 std::array<double, 3> ComputeDsnPositionAtEpoch(
     const std::array<double, 3>& station_itrf_m,
-    const double (&celestial_to_terrestrial)[3][3],
+    const qd_real (&celestial_to_terrestrial)[3][3],
     double et
 ) {
-    constexpr double meters_per_kilometer = 1000.0;
+    constexpr int meters_per_kilometer = 1000;
 
     std::vector<double> earth_state(messenger_model::STATE_LEN);
     messenger_model::GetBodyState(
@@ -72,7 +71,7 @@ std::array<double, 3> ComputeDsnPositionAtEpoch(
 
     std::array<double, 3> station_ssb_km{};
     for (std::size_t i = 0; i < station_ssb_km.size(); ++i) {
-        double station_celestial_m = 0.0;
+        qd_real station_celestial_m{};
 
         for (std::size_t j = 0; j < station_itrf_m.size(); ++j) {
             station_celestial_m +=
@@ -80,7 +79,7 @@ std::array<double, 3> ComputeDsnPositionAtEpoch(
         }
 
         station_ssb_km[i] =
-            earth_state[i] + station_celestial_m / meters_per_kilometer;
+            to_double(earth_state[i] + station_celestial_m / meters_per_kilometer);
     }
 
     return station_ssb_km;
@@ -89,28 +88,31 @@ std::array<double, 3> ComputeDsnPositionAtEpoch(
 void ComputeCelestialToTerrestrial(
     double et,
     const CompositeInterpolant& eop_by_mjd_tai,
-    double (&c2t)[3][3]
+    qd_real (&c2t)[3][3]
 ) {
-    constexpr double j2000_jd = 2451545.0;
+    constexpr int j2000_jd = 2451545;
     constexpr double mjd_offset = 2400000.5;
-    constexpr double seconds_per_day = 86400.0;
-    constexpr double mas_to_rad = std::numbers::pi / (180.0 * 3600.0 * 1000.0);
+    constexpr int seconds_per_day = 86400;
+    constexpr int milliarcseconds_per_turn = 360 * 3600 * 1000;
+    static const qd_real mas_to_rad = qd_real::_2pi / milliarcseconds_per_turn;
 
     std::vector<double> time_state(messenger_model::STATE_LEN);
     messenger_model::GetBodyState(
         "1000000001", time_state, "1000000000", et
     );
 
+    // SOFA's C interface takes a two-part Julian Date as two doubles.
+    const qd_real tt_offset = (qd_real(et) + time_state[0]) / seconds_per_day;
     const double tt1 = j2000_jd;
-    const double tt2 = (et + time_state[0]) / seconds_per_day;
+    const double tt2 = to_double(tt_offset);
 
     double tai1, tai2;
     iauTttai(tt1, tt2, &tai1, &tai2);
 
-    const double mjd_tai = (tai1 - mjd_offset) + tai2;
+    const qd_real mjd_tai = (qd_real(tai1) - mjd_offset) + tai2;
 
     std::vector<double> eop;
-    eop_by_mjd_tai(mjd_tai, eop);
+    eop_by_mjd_tai(to_double(mjd_tai), eop);
     if (eop.size() != 5) {
         throw std::runtime_error("Expected five EOP values");
     }
@@ -120,19 +122,27 @@ void ComputeCelestialToTerrestrial(
         }
     }
 
-    const double ut1_minus_tai_seconds = -eop[2] / 1000.0;
+    const qd_real ut1_minus_tai_seconds = -qd_real(eop[2]) / 1000;
     double ut11, ut12;
-    iauTaiut1(tai1, tai2, ut1_minus_tai_seconds, &ut11, &ut12);
+    iauTaiut1(tai1, tai2, to_double(ut1_minus_tai_seconds), &ut11, &ut12);
 
-    double x, y;
-    iauXy06(tt1, tt2, &x, &y);
-    x += eop[3] * mas_to_rad;
-    y += eop[4] * mas_to_rad;
+    double x_model, y_model;
+    iauXy06(tt1, tt2, &x_model, &y_model);
+    const qd_real x = x_model + eop[3] * mas_to_rad;
+    const qd_real y = y_model + eop[4] * mas_to_rad;
+    const qd_real xp = eop[0] * mas_to_rad;
+    const qd_real yp = eop[1] * mas_to_rad;
 
+    double c2t_sofa[3][3];
     iauC2txy(
-        tt1, tt2, ut11, ut12, x, y,
-        eop[0] * mas_to_rad, eop[1] * mas_to_rad, c2t
+        tt1, tt2, ut11, ut12, to_double(x), to_double(y),
+        to_double(xp), to_double(yp), c2t_sofa
     );
+    for (std::size_t row = 0; row < 3; ++row) {
+        for (std::size_t col = 0; col < 3; ++col) {
+            c2t[row][col] = c2t_sofa[row][col];
+        }
+    }
 }
 
 double ComputeRelativisticLightTimeDelay(
@@ -314,7 +324,7 @@ BodyPosition ComputeDsnPosition(
             station_itrf_m[i] += station.velocity_m_per_year[i] * elapsed_years;
         }
 
-        double c2t[3][3]{};
+        qd_real c2t[3][3]{};
         ComputeCelestialToTerrestrial(et, eop_by_mjd_tai, c2t);
         const auto station_ssb_km =
             ComputeDsnPositionAtEpoch(station_itrf_m, c2t, et);

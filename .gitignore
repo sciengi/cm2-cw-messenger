@@ -1,2 +1,5 @@
 
 /eph/
+/build/
+*.csv
+.gitignore
