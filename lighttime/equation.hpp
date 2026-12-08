@@ -7,10 +7,8 @@
 
 #include <interpolation/cubic_spline.hpp>
 
-
-template <typename Time>
-Time SolveLightTimeEquation(
-    Time observation_time,
+long double SolveLightTimeEquation(
+    long double observation_time,
     const BodyPosition& observer_body_pos,
     const BodyPosition& emission_body_pos,
     size_t iter_count,

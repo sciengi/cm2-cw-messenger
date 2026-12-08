@@ -170,11 +170,14 @@ add_executable(stage2_solve_lte
     stage2_solve_lte.cpp
     ode/rk8.cpp
     interpolation/cubic_spline.cpp
+    messenger/orbit.cpp
 )
 target_include_directories(stage2_solve_lte PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
 target_link_libraries(stage2_solve_lte PRIVATE
+	dsn_data
+	lighttime
     messenger_model
     math
     lib_cspice

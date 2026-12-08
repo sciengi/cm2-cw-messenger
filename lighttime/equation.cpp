@@ -75,9 +75,10 @@ double ComputeRelativisticLightTimeDelay(
     return delay_seconds;
 }
 
-template <typename Time>
-Time SolveLightTimeEquation(
-    Time observation_time,
+// FIXME: why it was a template???
+
+long double SolveLightTimeEquation(
+    long double observation_time,
     const BodyPosition& observer_body_pos,
     const BodyPosition& emission_body_pos,
     std::size_t iter_count,
@@ -90,7 +91,7 @@ Time SolveLightTimeEquation(
 
     observer_body_pos(static_cast<double>(observation_time), observer_position);
 
-    Time emission_time = observation_time;
+    long double emission_time = observation_time;
 
     for (std::size_t i = 0; i < iter_count; ++i) {
         emission_body_pos(static_cast<double>(emission_time), emitter_position);

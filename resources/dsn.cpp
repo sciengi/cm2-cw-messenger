@@ -18,7 +18,7 @@
 #include <math/vec_ops.hpp>
 
 
-DsnStation ReadDsnStation(const char* path, int station_id) {
+DsnStation ReadDsnStation(int station_id, const char* path) {
     std::ifstream file(path);
     if (!file) {
         throw std::runtime_error(std::string("Cannot open station file: ") + path);
