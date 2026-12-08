@@ -146,6 +146,12 @@ target_include_directories(messenger_model PRIVATE
 )
 target_link_libraries(messenger_model PRIVATE math lib_cspice)
 
+add_library(dsn_data resources/dsn.cpp)
+target_include_directories(dsn_data PRIVATE
+	${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(dsn_data PRIVATE lib_sofa lib_qd)
+
 # STAGES
 
 add_executable(stage1_calculate_orbit stage1_calculate_orbit.cpp ode/rk8.cpp)

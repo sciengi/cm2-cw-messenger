@@ -4,7 +4,6 @@
 #include <vector>
 #include <span>
 #include <memory>
-#include <initializer_list>
 
 struct IInterpolant {
 	virtual ~IInterpolant() = default;
@@ -69,5 +68,7 @@ struct CompositeInterpolant {
 	// - check smart pointers for this class
 	// - what about mutability of concrete object?
 };
+
+using BodyPosition = CompositeInterpolant;
 
 #endif
