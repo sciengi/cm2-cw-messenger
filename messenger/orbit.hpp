@@ -12,6 +12,14 @@
 
 #include <ode/ode.hpp>
 #include <messenger/model.hpp>
+#include <interpolation/cubic_spline.hpp>
+
+/** @brief Compute and interpolate messenger orbit in given time interval. */
+BodyPosition ComputeMessengerOrbit(
+    double initial_et,
+    double step_seconds,
+    double duration_hours
+);
 
  /** @brief Messenger state sequence generator. */
 template <std::derived_from<IOdeSolver> OdeSolver>
