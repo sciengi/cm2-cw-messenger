@@ -152,6 +152,12 @@ target_include_directories(dsn_data PRIVATE
 )
 target_link_libraries(dsn_data PRIVATE lib_sofa lib_qd)
 
+add_library(lighttime lighttime/equation.cpp interpolation/cubic_spline.cpp)
+target_include_directories(lighttime PRIVATE
+	${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(lighttime PRIVATE math)
+
 # STAGES
 
 add_executable(stage1_calculate_orbit stage1_calculate_orbit.cpp ode/rk8.cpp)
