@@ -1,0 +1,6 @@
+.gitignore
+/build/
+/eph/
+/playground/
+.clang*
+.*project

@@ -5,3 +5,7 @@
 ### Stage 1
 
 ![Stage1 error plot](./check/stage1_result.png)
+
+### Stage 2
+
+![Stage2 error plot](./check/stage2_result.png)

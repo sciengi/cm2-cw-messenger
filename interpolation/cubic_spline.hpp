@@ -3,9 +3,10 @@
 
 #include <vector>
 #include <span>
-#include <initializer_list>
+#include <memory>
 
 struct IInterpolant {
+	virtual ~IInterpolant() = default;
 	virtual double operator()(double x) = 0;
 };
 
@@ -51,11 +52,7 @@ private:
 
 /** @brief Owns several interpolants which should be interpreted as a single whole. */
 struct CompositeInterpolant {
-	std::vector<IInterpolant*> components;
-	
-	CompositeInterpolant(std::initializer_list<IInterpolant*> components);
-	
-	~CompositeInterpolant();
+	std::vector<std::unique_ptr<IInterpolant>> components;
 	
 	void operator()(double t, std::vector<double>& res) const;
 	
@@ -71,5 +68,7 @@ struct CompositeInterpolant {
 	// - check smart pointers for this class
 	// - what about mutability of concrete object?
 };
+
+using BodyPosition = CompositeInterpolant;
 
 #endif

@@ -24,15 +24,16 @@ set(QD_INCLUDE_DIR "${EXTERNAL_INSTALL_DIR}/include")
 
 file(MAKE_DIRECTORY "${QD_INCLUDE_DIR}")  # DEV: for CMake target
 
-# DEV: see QD install instructions
+# Install only the QD library and headers. The top-level Makefile builds a PDF.
 add_custom_command(
     OUTPUT "${QD_LIBRARY}"
     COMMAND autoreconf -i
-    COMMAND ./configure --prefix="${EXTERNAL_INSTALL_DIR}" --enable-static --disable-shared --disable-fortran
-    COMMAND make
-    COMMAND make install
+    COMMAND ./configure "--prefix=${EXTERNAL_INSTALL_DIR}" --enable-static --disable-shared --disable-fortran
+    COMMAND make -C src install
+    COMMAND make -C include install
     WORKING_DIRECTORY "${src_qd_SOURCE_DIR}"
     COMMENT "Building QD library via Autotools..."
+    VERBATIM
 )
 add_custom_target(build_qd_target DEPENDS "${QD_LIBRARY}")
 
@@ -145,10 +146,41 @@ target_include_directories(messenger_model PRIVATE
 )
 target_link_libraries(messenger_model PRIVATE math lib_cspice)
 
+add_library(dsn_data resources/dsn.cpp)
+target_include_directories(dsn_data PRIVATE
+	${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(dsn_data PRIVATE lib_sofa lib_qd)
+
+add_library(lighttime lighttime/equation.cpp interpolation/cubic_spline.cpp)
+target_include_directories(lighttime PRIVATE
+	${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(lighttime PRIVATE math)
+
 # STAGES
 
 add_executable(stage1_calculate_orbit stage1_calculate_orbit.cpp ode/rk8.cpp)
 target_link_libraries(stage1_calculate_orbit PRIVATE lib_cspice messenger_model math)
 target_include_directories(stage1_calculate_orbit PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}
+)
+
+add_executable(stage2_solve_lte
+    stage2_solve_lte.cpp
+    ode/rk8.cpp
+    interpolation/cubic_spline.cpp
+    messenger/orbit.cpp
+)
+target_include_directories(stage2_solve_lte PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(stage2_solve_lte PRIVATE
+	dsn_data
+	lighttime
+    messenger_model
+    math
+    lib_cspice
+    lib_sofa
+    lib_qd
 )

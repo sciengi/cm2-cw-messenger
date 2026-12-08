@@ -116,3 +116,14 @@ double CubicSplineInterpolant::operator()(double x) {
 	
 	return std::numeric_limits<double>::quiet_NaN(); // DEV: maybe throw exception (or assert)?
 }
+
+void CompositeInterpolant::operator()(
+    double t,
+    std::vector<double>& res
+) const {
+    res.resize(components.size());
+
+    for (std::size_t i = 0; i < components.size(); ++i) {
+        res[i] = (*components[i])(t);
+    }
+}
