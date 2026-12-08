@@ -130,72 +130,78 @@ void WriteComparisonCsv(
     }
 }
 
+void CompareWithReference(const char* reference_path, const char* result_path) {
+    
+	// ------------------------------------------------------------
+	const auto rows = ReadLightTimeReference(reference_path);
 
+	long double first_t1 = rows.front().t1_et;
+	long double last_t3 = rows.front().t3_et;
+	for (const auto& row : rows) {
+	    first_t1 = std::min(first_t1, row.t1_et);
+	    last_t3 = std::max(last_t3, row.t3_et);
+	}
+	// ------------------------------------------------------------
+	// NOTE: 
+	// - in stage3 this part will load observed F2 on t3 instead of Light-Time reference values
+	
+	const double step_seconds = 60.0;
+	const double initial_et = static_cast<double>(first_t1) - 2.0 * step_seconds;
+	const double duration_hours =
+	        (static_cast<double>(last_t3) - initial_et + 3.0 * step_seconds) / 3600.0;  // FIXME: why use long double if static cast used...?
+	const auto spacecraft = ComputeMessengerOrbit(initial_et, step_seconds, duration_hours);
 
-
-
-void CompareWithReference(const char* reference_path, const char* csv_path) {
-    const auto rows = ReadLightTimeReference(reference_path);
-    const auto eop = ReadEopInterpolants("eph/eop2.txt");
-    long double first_t1 = rows.front().t1_et;
-    long double last_t3 = rows.front().t3_et;
-    for (const auto& row : rows) {
-        first_t1 = std::min(first_t1, row.t1_et);
-        last_t3 = std::max(last_t3, row.t3_et);
-    }
-
-    constexpr double step_seconds = 60.0;
-    const double initial_et = static_cast<double>(first_t1) - 2.0 * step_seconds;
-    const double duration_hours =
-        (static_cast<double>(last_t3) - initial_et + 3.0 * step_seconds) / 3600.0;
-    const auto spacecraft = ComputeMessengerOrbit(initial_et, step_seconds, duration_hours);
-
-    std::map<int, BodyPosition> stations;
-    MaximumDifference downlink, uplink, transmission;
-    std::vector<LightTimeComparison> results;
-    results.reserve(rows.size());
-    for (const auto& row : rows) {
-        auto station = stations.find(row.station_id);
+	
+	// ----------------------------------------------------------------------------------------------------------------------------------
+	const auto eop = ReadEopInterpolants("eph/eop2.txt");
+	
+	std::map<int, BodyPosition> stations;
+	for (const auto& row : rows) {
+		auto station = stations.find(row.station_id);
         if (station == stations.end()) {
             const auto catalog = ReadDsnStation(row.station_id);
             station = stations.emplace(
                 row.station_id, ComputeDsnPosition(catalog, eop, initial_et, step_seconds, duration_hours)
             ).first;
         }
-
-        const auto& dsn = station->second;
-        constexpr std::size_t iter_count = 7;
+	}
+	// ---------------------------------------------------------------------------------------------------------------------------------- 
+	// TODO: move to DSN module as routine: parse all available DSN stations, return map: id -> BodyPosition
+	
+    MaximumDifference downlink, uplink, transmission;
+    std::vector<LightTimeComparison> results;
+    results.reserve(rows.size());
+    for (const auto& row : rows) {
+        	
+        const auto& dsn = stations[row.station_id];
+		
+        const size_t iter_count = 7;
         const long double t2 = SolveLightTimeEquation(row.t3_et, dsn, spacecraft, iter_count);
         const long double t1 = SolveLightTimeEquation(t2, spacecraft, dsn, iter_count);
-        if (!(t1 < t2 && t2 < row.t3_et)) {
+		if (!(t1 < t2 && t2 < row.t3_et)) {
             throw std::runtime_error("Invalid light-time solution on reference line "
                                      + std::to_string(row.line_number));
         }
 
         const LightTimeComparison result{&row, row.t3_et - t2, t2 - t1, t1};
-        downlink.Update(row, row.downlink, result.downlink);
-        uplink.Update(row, row.uplink, result.uplink);
+        downlink    .Update(row, row.downlink, result.downlink);
+        uplink      .Update(row, row.uplink, result.uplink);
         transmission.Update(row, row.t1_et, result.t1_et);
         results.push_back(result);
     }
 
-    WriteComparisonCsv(csv_path, results);
-    std::cout << "Орбита: RK8. Записей: " << rows.size()
-              << ", станций DSN: " << stations.size() << '\n';
-    downlink.Print("DOWNLINK");
-    uplink.Print("UPLINK");
+    WriteComparisonCsv(result_path, results);
+    std::cout << "Орбита: RK8. Записей: " << rows.size() << ", станций DSN: " << stations.size() << '\n';
+    downlink    .Print("DOWNLINK");
+    uplink      .Print("UPLINK");
     transmission.Print("t1");
-    std::cout << "График OBS - model: данные записаны в " << csv_path << '\n';
+    std::cout << "График OBS - model: данные записаны в " << result_path << '\n';
 }
-
-
-
-
 
 int main() {
 
     const char* reference_path = "eph/lt_4.txt";
-    const char* csv_path       = "stage2_obs_minus_model.csv";
+    const char* csv_path       = "check/stage2_obs_minus_model.csv";
 	
     CompareWithReference(reference_path, csv_path);
     

@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Plot signed OBS − model differences from the Stage 2 comparison CSV."""
 
 import argparse
 import csv
@@ -14,8 +13,8 @@ import matplotlib.pyplot as plt
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("csv_path", type=Path, nargs="?", default=Path("stage2_obs_minus_model.csv"))
-    parser.add_argument("output_path", type=Path, nargs="?", default=Path("LR2_OBS_minus_model.png"))
+    parser.add_argument("csv_path", type=Path, nargs="?", default=Path("./stage2_obs_minus_model.csv"))
+    parser.add_argument("output_path", type=Path, nargs="?", default=Path("./stage2_result.png"))
     args = parser.parse_args()
 
     with args.csv_path.open(newline="") as source:

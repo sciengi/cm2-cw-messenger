@@ -223,4 +223,3 @@ BodyPosition ComputeDsnPosition(
     );
     return position;
 }
-
