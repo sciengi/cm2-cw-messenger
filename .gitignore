@@ -1,5 +1,6 @@
-
-/eph/
-/build/
-*.csv
 .gitignore
+/build/
+/eph/
+/playground/
+.clang*
+.*project
