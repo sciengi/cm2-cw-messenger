@@ -184,3 +184,22 @@ target_link_libraries(stage2_solve_lte PRIVATE
     lib_sofa
     lib_qd
 )
+
+add_executable(stage3_compute_f2
+    stage3_compute_f2.cpp
+    ode/rk8.cpp
+    interpolation/cubic_spline.cpp
+    messenger/orbit.cpp
+)
+target_include_directories(stage3_compute_f2 PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(stage3_compute_f2 PRIVATE
+	dsn_data
+	lighttime
+    messenger_model
+    math
+    lib_cspice
+    lib_sofa
+    lib_qd
+)
