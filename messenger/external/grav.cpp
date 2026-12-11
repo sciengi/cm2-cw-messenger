@@ -1,7 +1,7 @@
 #include <cmath>
 #include <string.h>
-#include "grav.h"
-#include "shtools/shtools.h"
+#include <messenger/external/grav.h>
+#include <shtools.h>
 
 ShGrav shGravCreate(int lmax, double gm, double r0) {
     ShGrav sh;

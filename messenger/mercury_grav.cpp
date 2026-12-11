@@ -8,3 +8,9 @@
 // TODO: func TransformFrameMtoC(...)
 
 // TODO: func ComputeMercuryGravitationalPotencialAcceleration(...)
+
+int main() {
+	
+	// Only to build library		
+
+}
