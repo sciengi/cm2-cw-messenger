@@ -117,8 +117,11 @@ void ComputeMercuryGravitationalPotentialAcceleration(
 	static ShGrav grav_descriptor;
 	if (!grav_is_loaded) {
 		const int lmax = 160;
-		const double gm = 4.912500194800129e-11; // au^3 / days^2
-		const double r0 = 1.631039257833501e-05; // au
+		// const double gm = 4.912500194800129e-11; // au^3 / days^2
+		// const double r0 = 1.631039257833501e-05; // au
+		const double gm = 22031.868551;  // km^3 / s^2
+		const double r0 = 2440.0;        // km
+		// WARN: type miss in letter?
 		grav_descriptor = shGravCreate(lmax, gm, r0);
 		shGravLoadCoefficients(grav_descriptor, "./eph/HgM009.sha");
 	}

@@ -201,7 +201,7 @@ namespace matrix_ops {
 		assert(out.size() == A.GetRowCount());
 		for (size_t i = 0; i < A.GetRowCount(); ++i) {
 			out[i] = TElement{}; 
-			for (size_t j = 0; j < A.GetRowCount(); ++j) {
+			for (size_t j = 0; j < A.GetColCount(); ++j) {
 				out[i] += A(i, j) * x[j];
 			}
 		}

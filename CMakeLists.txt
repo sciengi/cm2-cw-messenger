@@ -194,11 +194,22 @@ target_include_directories(math PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}
 )
 
+add_library(mercury_grav_potencial
+	messenger/mercury_grav.cpp
+	messenger/external/grav.cpp
+)
+target_include_directories(mercury_grav_potencial PRIVATE
+	${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(mercury_grav_potencial
+	PRIVATE SHTOOLS::SHTOOLS
+)
+
 add_library(messenger_model messenger/model.cpp)
 target_include_directories(messenger_model PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}
 )
-target_link_libraries(messenger_model PRIVATE math lib_cspice)
+target_link_libraries(messenger_model PRIVATE math lib_cspice mercury_grav_potencial)
 
 add_library(dsn_data resources/dsn.cpp)
 target_include_directories(dsn_data PRIVATE
@@ -258,10 +269,10 @@ target_link_libraries(stage3_compute_f2 PRIVATE
     lib_qd
 )
 
-add_executable(fake_main_to_build_shtools messenger/mercury_grav.cpp messenger/external/grav.cpp)
-target_include_directories(fake_main_to_build_shtools PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}
-)
-target_link_libraries(fake_main_to_build_shtools PRIVATE SHTOOLS::SHTOOLS)
+# add_executable(fake_main_to_build_shtools messenger/mercury_grav.cpp messenger/external/grav.cpp)
+# target_include_directories(fake_main_to_build_shtools PRIVATE
+#    ${CMAKE_CURRENT_SOURCE_DIR}
+#)
+# target_link_libraries(fake_main_to_build_shtools PRIVATE SHTOOLS::SHTOOLS)
 
 
