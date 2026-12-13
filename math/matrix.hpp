@@ -1,6 +1,7 @@
 #ifndef MATRIX_HPP
 #define MATRIX_HPP
 
+#include <climits>
 #include <vector>
 #include <utility>
 #include <cassert>
@@ -38,6 +39,12 @@ struct Matrix : public IMatrixLike<TElement> {
     Matrix(size_t row_count, size_t col_count) 
     : row_count_(row_count), col_count_(col_count), data_(row_count * col_count) { /* TODO: check input */ }
 
+	Matrix(size_t row_count, const std::vector<TElement>& reference)
+	: row_count_(row_count), col_count_(reference.size() / row_count_), data_(reference) {
+		assert(data_.size() % row_count_ == 0);
+		// TODO: forward reference / introduce reshape API
+	}
+	
     size_t GetRowCount() const override { return row_count_; }
     size_t GetColCount() const override { return col_count_; }
 
@@ -79,6 +86,7 @@ struct SubMatrixView : public IMatrixLike<TElement> {
         return const_cast<TElement&>(std::as_const(*this)(i, j));
     };
 
+	/*
     Matrix<TElement> Materialize() const {
         Matrix<TElement> res{GetRowCount(), GetColCount()};
         for (size_t i = 0; i < GetRowCount(); ++i) {
@@ -89,9 +97,46 @@ struct SubMatrixView : public IMatrixLike<TElement> {
 
         return std::move(res);
     }
+	*/ // SEE TRANSPOSE VIEW
 };
 
-// TODO: Matrix constructor from raw data 
+template <typename TElement>
+struct TransposedMatrixView : IMatrixLike<TElement> {
+	
+	IMatrixLike<TElement>& original;
+	
+	TransposedMatrixView(IMatrixLike<TElement>& original) 
+	: original(original) {}
+	
+	size_t GetRowCount() const override { return original.GetColCount(); }
+	size_t GetColCount() const override { return original.GetRowCount(); }
+	
+	const TElement& operator()(size_t i, size_t j) const override {
+		return original(j, i);
+	};
+
+	TElement&       operator()(size_t i, size_t j) override {
+	    return const_cast<TElement&>(std::as_const(*this)(i, j));
+	};
+	
+	// TODO: add IMatrixView interface with materialize method...
+	// yet copy-paste from SubMatrixView
+	/*
+	Matrix<TElement> Materialize() const {
+        Matrix<TElement> res{GetRowCount(), GetColCount()};
+        for (size_t i = 0; i < GetRowCount(); ++i) {
+            for (size_t j = 0; j < GetColCount(); ++j) {
+                res(i, j) = (*this)(i, j);
+            }
+        }
+
+        return std::move(res);
+    }
+	*/
+	
+	// FIXME: Materialize cause memory error
+};
+ 
 // TODO: reshape method
 // TODO: like some matrix constructors
 
@@ -129,25 +174,43 @@ Matrix<TElement> operator*(const IMatrixLike<TElement>& A, const IMatrixLike<TEl
 namespace matrix_ops {
 
     /** 
-     * @brief Save matrixes `A` and `B` product in existiong `out`.
+     * @brief Save matrixes `A` and `B` product in existing `out`.
      * @warning `out` cant be neither A or B. 
      */
     template <typename TElement>
-    void Product(const Matrix<TElement>& A, const Matrix<TElement>& B, Matrix<TElement>& out) {
+    void Product(const IMatrixLike<TElement>& A, const IMatrixLike<TElement>& B, Matrix<TElement>& out) {
         assert(A.GetColCount() == B.GetRowCount());
         assert(out.GetRowCount() == A.GetRowCount() && out.GetColCount() == B.GetColCount());
         for (size_t i = 0; i < A.GetRowCount(); ++i) {
             for (size_t j = 0; j < A.GetColCount(); ++j) {
-                out(i, j) = 0;
+                out(i, j) = TElement{};
                 for (size_t k = 0; k < A.GetColCount(); ++k) {
                     out(i, j) += A(i, k) * B(k, j);
                 }
             }
         }
     }
-    
+
+	/** 
+	 * @brief Save matrix `A` and vector `x` product in existing `out` vector.
+	 * @warning `out` cant be `x`. 
+	 */
+	template <typename TElement>
+	void Product(const IMatrixLike<TElement>& A, const std::vector<TElement>& x, std::vector<TElement>& out) {
+	    assert(A.GetColCount() == x.size());
+		assert(out.size() == A.GetRowCount());
+		for (size_t i = 0; i < A.GetRowCount(); ++i) {
+			out[i] = TElement{}; 
+			for (size_t j = 0; j < A.GetRowCount(); ++j) {
+				out[i] += A(i, j) * x[j];
+			}
+		}
+	}
+	 
+	// WARNING: assume that TElement{} creates `zero`
+	   
     /** 
-     * @brief Save matrixes `A` and `B` element-wise sum in existiong `out`.
+     * @brief Save matrixes `A` and `B` element-wise sum in existing `out`.
      * @note `out` can be `A` or `B` (in-place operation)
      */
     template <typename TElement>
@@ -162,14 +225,16 @@ namespace matrix_ops {
                 out(i, j) = A(i, j) + B(i, j);                
     }
 
+	// TODO: rewrite operator overloading with this functions
+	
 };
 
-// TODO: scalar * mat, mat * vec, vec * mat, transpose, row-col access
+// TODO: row-col access for matrixes
 
 using Mat = Matrix<double>;
 // using MatView = ...
 using SubMatView = SubMatrixView<double>;
-
+using TransposeMatView = TransposedMatrixView<double>;
 
 #endif 
 

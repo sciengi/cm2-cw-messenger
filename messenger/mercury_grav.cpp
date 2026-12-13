@@ -1,15 +1,34 @@
 
-// TODO: add header or insert into `model.cpp`
+#include <cmath>
 
 #include <messenger/external/grav.h>
 #include <math/matrix.hpp>
 
-
 namespace MercuryRotationModel {
 
-	// TODO: compute G_{lpq}, g(88/k), ... --> \omega
+	const double alpha0 = 4.9043931750;         // rad (281.001030°)
+	const double alpha1 = -1.814484057705e-13;  // rad/s (−0.032808°/c)
 	
-	// TODO: add constants 
+	const double delta0 = 1.0719026868;         // rad (61.41550°)
+	const double delta1 = -2.680357088899e-14;  // rad/s (−0.0048464°/c) 
+	
+	const double omega0 = 5.7516784447;         // rad (329.5469°)
+	const double omega1 = 1.240012497302e-6;    // rad/s (6.1385025°/d)
+	
+	const double n0     = 8.266748870983e-7;    // rad/s (4.09233445°/d)
+	const double t0     = 3.690301248000e+6;    // s (TDB from J2000)
+	
+	const double g88_fraqtions[] = {
+		 std::nan(""),  // TIP: dummy for indexing from 1
+		 0.0001866532672272,
+		 0.0000473128701428,
+		-0.0000070428081559,
+		 0.0000026207804833,
+		 0.0000085672959642,
+		 
+	// NOTE: 0.0000155296537314 = e ** 7, assumed error o(e**7)
+	};
+	// TIP: pre-computed in `mercury_grav_g88_precomputation.py`
 	
 	struct State {
 		double alpha;
@@ -17,11 +36,18 @@ namespace MercuryRotationModel {
 		double omega;
 	};
 	
+	/** @brief */
 	State ComputeState(double t) {
 		
-		// TODO: compute alpha, delta
-		// TODO: compute omega...
+		double libration = 0.0;
+		for (int k = 1; k <= 5; ++k)
+			libration += g88_fraqtions[k] * std::sin(k * n0 * (t + t0));
 		
+		return {
+			.alpha = alpha0 + alpha1 * t,
+			.delta = delta0 + delta1 * t,
+			.omega = omega0 + omega1 * t + libration
+		};
 	}	
 }
 
@@ -30,21 +56,40 @@ enum class Axis { X, Y, Z };
 /** @brief Writes rotation matrix around passed @p Axis into @p rotmat. */
 template <Axis axis>
 void GetRotationMatrixAround(double angle, Mat& rotmat) {
+	
+	using std::sin, std::cos;
+	
 	if constexpr (axis == Axis::X) {
-		// TODO:
+		rotmat = Mat(3, {
+			1,          0,            0,
+			0, cos(angle), -sin(angle),
+			0, sin(angle),  cos(angle),
+		});
 		
 	} else if constexpr (axis == Axis::Y) {
-		// TODO:
+		rotmat = Mat(3, {
+			 cos(angle), 0, sin(angle),
+			          0, 1,          0,
+			-sin(angle), 0, cos(angle),
+		});
 		
 	} else if constexpr (axis == Axis::Z) {
-		// TODO:
-		
+		rotmat = Mat(3, {
+			cos(angle), -sin(angle), 0,
+			sin(angle),  cos(angle), 0,
+			         0,           0, 1
+		});	
 	}
-}
+	
+	// FIXME: accessing a `private` field
+	// TODO: move to matrix module
+} 
 
 /** @brief Writes transform matrix between ICRF and Mercury frame at time @p t (since J2000) into @p transform. */
 void GetTransformMatrixCf2Mf(double t, Mat& transform) {
-		
+	
+	// WARN: `transform` must be 3x3
+	
 	auto [alpha, delta, omega] = MercuryRotationModel::ComputeState(t);
 	
 	Mat tmp1(3, 3), tmp2(3, 3);
@@ -57,20 +102,30 @@ void GetTransformMatrixCf2Mf(double t, Mat& transform) {
 	matrix_ops::Product(tmp1, tmp2, transform);
 }
 
-// TODO: implement transpose operation in mat -> \tau-1
-
-/** 
- * @brief Computes acceleration caused by Mercury gravitational potential.
- * @param[in] body_position Position of body in ICRF relative Mercury.
- * @param[out] body_acc Computed acceleration in ICRF relative Mercury.
- */
 void ComputeMercuryGravitationalPotentialAcceleration(
+	double t,
 	const std::vector<double>& body_position,
 	std::vector<double>& body_acc
 ) {
+	Mat Cf2Mf(3, 3);
+	GetTransformMatrixCf2Mf(t, Cf2Mf);
 	
-	// TODO: cast body_position to MF
-	// TODO: use SHTOOLS routines provided by MOS
-	// TODO: cast acc_vector to ICRF and write it 
+	std::vector<double> body_in_mf(3);
+	matrix_ops::Product(Cf2Mf, body_position, body_in_mf);
 	
+	static bool grav_is_loaded = false;  // TODO: refactor
+	static ShGrav grav_descriptor;
+	if (!grav_is_loaded) {
+		const int lmax = 160;
+		const double gm = 4.912500194800129e-11; // au^3 / days^2
+		const double r0 = 1.631039257833501e-05; // au
+		grav_descriptor = shGravCreate(lmax, gm, r0);
+		shGravLoadCoefficients(grav_descriptor, "./eph/HgM009.sha");
+	}
+	
+	std::vector<double> harmonics_grad_body_fixed_mercurian(3);
+	shGravCalculate(grav_descriptor, body_in_mf[0], body_in_mf[1], body_in_mf[2], harmonics_grad_body_fixed_mercurian.data());
+	
+	body_acc.resize(3);
+	matrix_ops::Product(TransposeMatView(Cf2Mf), harmonics_grad_body_fixed_mercurian, body_acc);
 }
