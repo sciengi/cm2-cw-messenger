@@ -9,3 +9,8 @@
 ### Stage 2
 
 ![Stage2 error plot](./check/stage2_result.png)
+
+### Stage 3
+
+![Stage3 orbit error plot](./check/stage3_orbit_with_grav.png)
+> См. аналогичный график с Stage1
