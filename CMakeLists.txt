@@ -203,3 +203,4 @@ target_link_libraries(stage3_compute_f2 PRIVATE
     lib_sofa
     lib_qd
 )
+
