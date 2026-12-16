@@ -6,6 +6,7 @@
 #include <messenger/model.hpp>
 #include <math/vec_ops.hpp>
 using namespace vec_ops;
+#include <messenger/mercury_grav.hpp>
 
 
 struct CelestialBody{
@@ -31,7 +32,7 @@ enum class GravityModel {
     EIH
 };
 
-constexpr GravityModel MODEL = GravityModel::EIH;
+constexpr GravityModel MODEL = GravityModel::Newton;  // TODO: remove/hardcode/#ifdef/...
 
 const double c = 299792.458;
 const double one_div_c2 = 1 / (c * c);
@@ -146,21 +147,17 @@ void Derivative(const std::vector<double>& state, double t, std::vector<double>&
 	}
 
 	std::vector<double> messenger_ssb(STATE_LEN);
-
 	for (size_t i = 0; i < STATE_LEN; i++) {
 		messenger_ssb[i] = state[i] + bodies_ssb[0][i];
 	}
 
-
 	std::vector<double> a_mess_rel(3, 0);
-
 	if (MODEL == GravityModel::Newton) {
 		std::vector<double> a_mess_N_ssb = ComputeNewtonAcceleration(messenger_ssb, -1, bodies_ssb);
 		std::vector<double> a_merc_N_ssb = ComputeNewtonAcceleration(bodies_ssb[0], 0, bodies_ssb);
 		a_mess_rel = AddVectors(a_mess_N_ssb, a_merc_N_ssb, 1);
 
 	} else {
-
 		std::vector<std::vector<double>> bodies_accel_newton(bodies.size(), std::vector<double>(3, 0.0));
 		std::vector<double> bodies_potential(bodies.size(), 0);
 		double messenger_potential = ComputePotential(messenger_ssb, -1, bodies_ssb);
@@ -175,12 +172,20 @@ void Derivative(const std::vector<double>& state, double t, std::vector<double>&
 		a_mess_rel = AddVectors(a_mess_eih_ssb, a_merc_eih_ssb, 1);
 	}
 
-
+	
+	std::vector<double> messenger_pos_rel_mercury_ssb(3);
+	for (size_t i = 0; i < 3; ++i) messenger_pos_rel_mercury_ssb[i] = state[i];
+	
+	std::vector<double> a_mercury_grav_potential(3);
+	ComputeMercuryGravitationalPotentialAcceleration(t, messenger_pos_rel_mercury_ssb, a_mercury_grav_potential);	
+	
+	a_mess_rel = AddVectors(a_mess_rel, a_mercury_grav_potential);	
+	
+	
 	for(size_t i = 0; i < 6; i++){
 		if (i < 3)	derivative[i] = state[i+3];
 		else	derivative[i] = a_mess_rel[i - 3];
 	}
-
 }
 
 } // namespace messenger_model
