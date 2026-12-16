@@ -12,7 +12,8 @@ long double SolveLightTimeEquation(
     const BodyPosition& observer_body_pos,
     const BodyPosition& emission_body_pos,
     size_t iter_count,
-    bool include_relativistic_delay = true
+    bool include_relativistic_delay = true,
+    long double* delay_seconds = nullptr
 );
 
 #endif

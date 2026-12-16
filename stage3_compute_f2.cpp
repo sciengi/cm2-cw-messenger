@@ -17,11 +17,15 @@
 
 using namespace doppler;
 
-long double TdbToTai(long double tdb) {
+long double TaiMinusTdb(long double tdb) {
     std::vector<double> state(messenger_model::STATE_LEN);
     messenger_model::GetBodyState("1000000001", state, "1000000000",
                                   static_cast<double>(tdb));
-    return tdb + static_cast<long double>(state[0]) - 32.184L;
+    return static_cast<long double>(state[0]) - 32.184L;
+}
+
+long double TdbToTai(long double tdb) {
+    return tdb + TaiMinusTdb(tdb);
 }
 
 long double TaiToTdb(long double tai) {
@@ -31,19 +35,20 @@ long double TaiToTdb(long double tai) {
     return tdb;
 }
 
-long double ComputeTransmissionTime(long double t3,
+long double ComputeRoundTripDelayTai(long double t3,
                                     const BodyPosition& spacecraft,
                                     const BodyPosition& receiver,
                                     const BodyPosition& transmitter) {
-    const long double t2 = SolveLightTimeEquation(t3, receiver, spacecraft, 7);
+    long double downlink, uplink;
+    const long double t2 = SolveLightTimeEquation(t3, receiver, spacecraft, 7, true, &downlink);
     if (!std::isfinite(t2) || !(t2 < t3))
         throw std::runtime_error("Invalid downlink time");
 
-    const long double t1 = SolveLightTimeEquation(t2, spacecraft, transmitter, 7);
+    const long double t1 = SolveLightTimeEquation(t2, spacecraft, transmitter, 7, true, &uplink);
     if (!std::isfinite(t1) || !(t1 < t2))
         throw std::runtime_error("Invalid uplink time");
 
-    return t1;
+    return downlink + uplink + (TaiMinusTdb(t3) - TaiMinusTdb(t1));
 }
 
 long double ComputeModelF2(const ObservationReferenceRecord& record,
@@ -56,12 +61,12 @@ long double ComputeModelF2(const ObservationReferenceRecord& record,
     const auto& receiver = stations.at(record.recv_id);
     const auto& transmitter = stations.at(record.transm_id);
 
-    const long double t1s = ComputeTransmissionTime(t3s, spacecraft, receiver, transmitter);
-    const long double t1e = ComputeTransmissionTime(t3e, spacecraft, receiver, transmitter);
+    const long double rho_s = ComputeRoundTripDelayTai(t3s, spacecraft, receiver, transmitter);
+    const long double rho_e = ComputeRoundTripDelayTai(t3e, spacecraft, receiver, transmitter);
 
-    const long double t1s_tai = TdbToTai(t1s);
-    const long double t1e_tai = TdbToTai(t1e);
-    const long double integral = ramps.Integrate(record.transm_id, t1s_tai, t1e_tai);
+    const long double t1s_tai = record.t3_tai - half_count - rho_s;
+    const long double width = record.compression_time - (rho_e - rho_s);
+    const long double integral = ramps.IntegrateWithWidth(record.transm_id, t1s_tai, width);
     return ComputeF2(record.freq_ref, record.compression_time, integral);
 }
 
@@ -108,8 +113,6 @@ void RunStage3(const ObservationFile& observations, const RampFileParser& ramps,
     csv << "t3_et_s,recv_id,transm_id,obs_F2_Hz,model_F2_Hz,obs_minus_model_Hz\n"
         << std::setprecision(std::numeric_limits<long double>::max_digits10);
 
-    long double sum_squared = 0;
-    long double maximum = 0;
     std::size_t calculated = 0;
     std::size_t rejected = 0;
 
@@ -124,8 +127,6 @@ void RunStage3(const ObservationFile& observations, const RampFileParser& ramps,
                 << record->transm_id << ',' << record->obs_F2 << ',' << model << ','
                 << error << '\n';
 
-            sum_squared += error * error;
-            maximum = std::max(maximum, std::abs(error));
             ++calculated;
         } catch (const std::runtime_error& e) {
             if (rejected < 10)
@@ -143,10 +144,7 @@ void RunStage3(const ObservationFile& observations, const RampFileParser& ramps,
     if (calculated == 0)
         throw std::runtime_error("No Doppler values calculated");
 
-    std::cout << std::setprecision(12)
-              << "RMS residual: " << std::sqrt(sum_squared / calculated) << " Hz\n"
-              << "Maximum absolute residual: " << maximum << " Hz\n"
-              << "Output: check/stage3_obs_minus_model.csv\n";
+    std::cout << "Output: check/stage3_obs_minus_model.csv\n";
 }
 
 int main() {
@@ -159,7 +157,6 @@ int main() {
             throw std::runtime_error("No type 12 observations");
 
         std::cout << "Observations: " << records.size() << '\n'
-                  << "Unique timestamps: " << std::boolalpha << observations.HasUniqueTimes() << '\n'
                   << "Ramp records: " << ramps.Size() << '\n';
 
         long double first_tai = std::numeric_limits<long double>::infinity();

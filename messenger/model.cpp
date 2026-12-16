@@ -32,7 +32,7 @@ enum class GravityModel {
     EIH
 };
 
-constexpr GravityModel MODEL = GravityModel::Newton;  // TODO: remove/hardcode/#ifdef/...
+constexpr GravityModel MODEL = GravityModel::EIH;  // TODO: remove/hardcode/#ifdef/...
 
 const double c = 299792.458;
 const double one_div_c2 = 1 / (c * c);

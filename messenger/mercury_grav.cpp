@@ -1,5 +1,7 @@
 
 #include <cmath>
+#include <numbers>
+#include <stdexcept>
 
 #include <messenger/external/grav.h>
 #include <math/matrix.hpp>
@@ -94,11 +96,11 @@ void GetTransformMatrixCf2Mf(double t, Mat& transform) {
 	
 	Mat tmp1(3, 3), tmp2(3, 3);
 	
-	GetRotationMatrixAround<Axis::Z>(omega, tmp2);	
-	GetRotationMatrixAround<Axis::X>(delta, transform);
+	GetRotationMatrixAround<Axis::Z>(-omega, tmp2);	
+	GetRotationMatrixAround<Axis::X>(delta - std::numbers::pi / 2, transform);
 	matrix_ops::Product(tmp2, transform, tmp1);
 	
-	GetRotationMatrixAround<Axis::Z>(alpha, tmp2);
+	GetRotationMatrixAround<Axis::Z>(-alpha - std::numbers::pi / 2, tmp2);
 	matrix_ops::Product(tmp1, tmp2, transform);
 }
 
@@ -123,7 +125,10 @@ void ComputeMercuryGravitationalPotentialAcceleration(
 		const double r0 = 2440.0;        // km
 		// WARN: type miss in letter?
 		grav_descriptor = shGravCreate(lmax, gm, r0);
-		shGravLoadCoefficients(grav_descriptor, "./eph/HgM009.sha");
+		if (shGravLoadCoefficients(grav_descriptor, "./eph/HgM009.sha") != 1)
+			throw std::runtime_error("Cannot load Mercury gravity coefficients");
+		shGravSetCoefficientC(grav_descriptor, 0, 0, 0.0);
+		grav_is_loaded = true;
 	}
 	
 	std::vector<double> harmonics_grad_body_fixed_mercurian(3);

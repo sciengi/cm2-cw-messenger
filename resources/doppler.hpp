@@ -68,7 +68,7 @@ public:
                 JulianTaiToSeconds(jd1, jd2),
                 obs_int + obs_frac * 1.0e-9L,
                 (high * 16777216.0L + low) / 1000.0L,
-                compression / 1000.0L,
+                compression / 100.0L,
                 recv_id, transm_id, static_cast<std::size_t>(i + 2)
             };
 
@@ -180,6 +180,46 @@ public:
 
         for (; it != ramps.end() && it->start_time < end_time; ++it)
             result.push_back(*it);
+    }
+
+    long double IntegrateWithWidth(int station_id, long double start_time,
+                                   long double width) const {
+        if (!std::isfinite(start_time) || !std::isfinite(width) || width <= 0)
+            throw std::invalid_argument("Invalid precision width");
+
+        const auto station = data.find(station_id);
+        if (station == data.end())
+            throw std::runtime_error("Missing ramps for station " + std::to_string(station_id));
+
+        const auto& ramps = station->second;
+        auto it = std::upper_bound(ramps.begin(), ramps.end(), start_time,
+            [](long double t, const RampFileRecord& ramp) { return t < ramp.end_time; });
+
+        long double elapsed = 0.0L;
+        long double integral = 0.0L;
+
+        for (; it != ramps.end() && elapsed < width; ++it) {
+            const long double ramp_start = it->start_time - start_time;
+            const long double ramp_end = it->end_time - start_time;
+            if (ramp_start > elapsed)
+                throw std::runtime_error("Gap in ramp coverage for station " + std::to_string(station_id));
+
+            const long double remaining = width - elapsed;
+            const long double available = ramp_end - elapsed;
+            if (available <= 0)
+                continue;
+
+            const long double dt = std::min(remaining, available);
+            const long double freq = it->start_freq + it->rate * (elapsed - ramp_start);
+            integral += dt * (freq + it->rate * dt / 2);
+
+            if (remaining <= available)
+                return integral;
+
+            elapsed = ramp_end;
+        }
+
+        throw std::runtime_error("Incomplete ramp coverage for station " + std::to_string(station_id));
     }
 
     long double Integrate(int station_id, long double start_time, long double end_time) const {

@@ -82,7 +82,8 @@ long double SolveLightTimeEquation(
     const BodyPosition& observer_body_pos,
     const BodyPosition& emission_body_pos,
     std::size_t iter_count,
-    bool include_relativistic_delay
+    bool include_relativistic_delay,
+    long double* delay_seconds
 ) {
     constexpr double speed_of_light_km_s = 299792.458;
 
@@ -92,6 +93,7 @@ long double SolveLightTimeEquation(
     observer_body_pos(static_cast<double>(observation_time), observer_position);
 
     long double emission_time = observation_time;
+    long double delay = 0.0L;
 
     for (std::size_t i = 0; i < iter_count; ++i) {
         emission_body_pos(static_cast<double>(emission_time), emitter_position);
@@ -107,9 +109,13 @@ long double SolveLightTimeEquation(
               )
             : 0.0;
 
-        emission_time = observation_time
-            - (distance_km / speed_of_light_km_s + relativistic_delay);
+        delay = static_cast<long double>(distance_km) / speed_of_light_km_s
+            + static_cast<long double>(relativistic_delay);
+        emission_time = observation_time - delay;
     }
+
+    if (delay_seconds)
+        *delay_seconds = delay;
 
     return emission_time;
 }
