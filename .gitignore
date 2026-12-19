@@ -4,3 +4,5 @@
 /playground/
 .clang*
 .*project
+*.zip
+.gitignore
