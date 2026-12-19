@@ -58,25 +58,3 @@ void RK8::Step(double t, double step) {
     }
 }
 
-// TODO: add state variable as RK8 private members
-// TODO: move state& from RK8 constructor to .Step like Mat in GetIsochonicDerivative (i.e they are "getters")
-// TODO: fix in stages code
-// TODO: in .Step write current state into passed state&, in it compute isochronic derivatives too 
-// TODO: in .GetIsochonicDerivative write matrix into passed Mat& 
-
-void RK8::GetIsochronicDerivative(Mat& result) {
-	
-	// ASSUME that result is 6x6 matrix
-	// Make isochonic derivative part of a state (to compute)
-	// Here write it into 
-	
-	// SUPPOSED USAGE:
-	// construct RK
-	// construct mat
-	// loop
-	// 		.Step(...)
-	// 		.GetIsochonicDerivative(mat)
-	// ...
-	
-}
-
