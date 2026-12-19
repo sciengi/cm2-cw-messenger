@@ -188,4 +188,14 @@ void Derivative(const std::vector<double>& state, double t, std::vector<double>&
 	}
 }
 
+void DerivativeWithIsochronicPart(const std::vector<double>& state, double t, std::vector<double>& derivative) {
+	
+	// TODO: derive the formulas
+	// TODO: move general part of computations to `_Derivative`
+	// TODO: in current Derivative write into state only pos + vec
+	// TODO: in DerivativeWithIsochronicPart extend this state with isochronic derivative matrix
+	// NOTE: probably this matrix will be 6x6, but with 2 zero 3x3 blocks
+	
+}
+
 } // namespace messenger_model
