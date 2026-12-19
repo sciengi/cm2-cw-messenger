@@ -14,15 +14,9 @@
 #include <messenger/model.hpp>
 #include <interpolation/cubic_spline.hpp>
 
-/** @brief Compute and interpolate messenger orbit in given time interval. */
-BodyPosition ComputeMessengerOrbit(
-    double initial_et,
-    double step_seconds,
-    double duration_hours
-);
+/** @brief Messenger state sequence generator. */
 
- /** @brief Messenger state sequence generator. */
-template <std::derived_from<IOdeSolver> OdeSolver>
+template <std::derived_from<IOdeSolver> OdeSolver, auto ModelDerivative = messenger_model::Derivative>  // TODO: constrain Derivative
 class OrbitStateSequence {
 public:
 	using State = std::vector<double>;
@@ -73,9 +67,9 @@ private:
 	OrbitStateSequence(State& initial_state, double initial_et, double delta, double hours)
 	: m_state(initial_state), m_init_et(initial_et), m_current_et(initial_et), 
 	 	  m_delta_sec(delta), m_end_step(hours * 3600 / delta),
-	 	  m_solver(initial_state, messenger_model::Derivative) {
+	 	  m_solver(initial_state, ModelDerivative) {
 	 		
-			assert(m_state.size() == messenger_model::STATE_LEN);
+			assert(m_state.size() == messenger_model::STATE_LEN);  // FIXME: if add template change this
 	}
 
 	/** @brief Return current iteration state time (ET). */
@@ -88,5 +82,50 @@ private:
 	
 	Iterator end() { return {*this, m_end_step}; }
 };
- 
+
+/** @brief Compute and interpolate messenger orbit in given time interval. */
+template <auto ModelDerivative = messenger_model::Derivative>
+BodyPosition ComputeMessengerOrbit(
+    double initial_et,
+    double step_seconds,
+    double duration_hours
+) {
+    std::vector<double> messenger_state(messenger_model::STATE_LEN);
+    messenger_model::GetBodyState(
+        "MESSENGER", messenger_state, "MERCURY", initial_et
+    );
+
+    OrbitStateSequence<RK8, ModelDerivative> orbit(
+        messenger_state, initial_et, step_seconds, duration_hours
+    );
+
+    std::vector<double> mercury_state(messenger_model::STATE_LEN);
+    std::vector<double> times, x, y, z;
+    
+    for (const auto& state : orbit) {
+        const double et = orbit.GetCurrentTime();
+
+        messenger_model::GetBodyState(
+            "MERCURY", mercury_state, "SOLAR SYSTEM BARYCENTER", et
+        );
+
+        times.push_back(et);
+        x.push_back(mercury_state[0] + state[0]);
+        y.push_back(mercury_state[1] + state[1]);
+        z.push_back(mercury_state[2] + state[2]);
+    }
+
+    BodyPosition position;
+    position.components.push_back(
+        std::make_unique<CubicSplineInterpolant>(times, x)
+    );
+    position.components.push_back(
+        std::make_unique<CubicSplineInterpolant>(times, y)
+    );
+    position.components.push_back(
+        std::make_unique<CubicSplineInterpolant>(times, z)
+    );
+    return position;
+} 
+
 #endif
