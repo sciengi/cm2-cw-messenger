@@ -18,7 +18,12 @@
 #include <math/vec_ops.hpp>
 
 
-DsnStation ReadDsnStation(int station_id, const char* path) {
+struct DsnStation {
+    std::array<double, 3> position_m;
+    std::array<double, 3> velocity_m_per_year;
+};
+
+DsnStation ReadDsnStation(int station_id, const char* path = "eph/stations_19jul2013.txt") {
     std::ifstream file(path);
     if (!file) {
         throw std::runtime_error(std::string("Cannot open station file: ") + path);
@@ -43,7 +48,7 @@ DsnStation ReadDsnStation(int station_id, const char* path) {
     throw std::runtime_error("DSN station not found: " + wanted_id);
 }
 
-CompositeInterpolant ReadEopInterpolants(const char* path) {
+CompositeInterpolant ReadEopInterpolants(const char* path = "eph/eop2.txt") {
     std::ifstream file(path);
     if (!file) {
         throw std::runtime_error(std::string("Cannot open EOP file: ") + path);
@@ -222,4 +227,15 @@ BodyPosition ComputeDsnPosition(
         std::make_unique<CubicSplineInterpolant>(times, z)
     );
     return position;
+}
+
+std::unordered_map<int, BodyPosition> ComputeDsnPositions(const std::vector<int> ids, double initial_et, double step_seconds, double duration_hours) {
+	const auto eop = ReadEopInterpolants();
+	std::unordered_map<int, BodyPosition> stations;
+	for (const auto& id : ids) {
+		const auto catalog = ReadDsnStation(id);
+        stations.emplace(id, ComputeDsnPosition(catalog, eop, initial_et, step_seconds, duration_hours));
+	}
+	
+	return stations;
 }

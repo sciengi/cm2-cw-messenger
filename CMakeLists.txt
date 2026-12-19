@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(cm2-cw-messenger VERSION 0.1)
+project(cm2-cw-messenger VERSION 0.1 LANGUAGES CXX Fortran)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -9,6 +9,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(EXTERNAL_INSTALL_DIR "${CMAKE_CURRENT_BINARY_DIR}/install")
 
 include(FetchContent)
+set(FETCHCONTENT_QUIET OFF)
 
 # ----- QD -----
 message(STATUS "Fetching QD library...")
@@ -110,6 +111,59 @@ set_target_properties(lib_cspice PROPERTIES
     INTERFACE_INCLUDE_DIRECTORIES "${CSPICE_INCLUDE_DIR}"
 )
 
+# ----- SHTOOLS -----
+message(STATUS "Fetching SHTOOLS Fortran library...")
+
+# FetchContent_Declare(
+#    src_shtools
+#    GIT_REPOSITORY https://github.com/shtools/shtools
+#    GIT_TAG        v4.14.1
+#    GIT_SHALLOW    TRUE
+#    GIT_PROGRESS   TRUE
+# )
+
+FetchContent_Declare(
+	src_shtools
+	URL "https://github.com/SHTOOLS/SHTOOLS/releases/download/v4.14.1/SHTOOLS-4.14.1.tar.gz"
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+)
+FetchContent_MakeAvailable(src_shtools)
+
+set(SHTOOLS_LIBRARY     "${EXTERNAL_INSTALL_DIR}/lib/libSHTOOLS.a")
+set(SHTOOLS_INCLUDE_DIR "${EXTERNAL_INSTALL_DIR}/include")
+file(MAKE_DIRECTORY "${SHTOOLS_INCLUDE_DIR}")
+
+add_custom_command(
+    OUTPUT  "${SHTOOLS_LIBRARY}"
+    COMMAND make fortran F95=${CMAKE_Fortran_COMPILER}
+    COMMAND make install PREFIX=${EXTERNAL_INSTALL_DIR}
+    WORKING_DIRECTORY "${src_shtools_SOURCE_DIR}"
+    COMMENT "Building SHTOOLS..."
+    # VERBATIM
+)
+
+add_custom_target(shtools_build DEPENDS "${SHTOOLS_LIBRARY}")
+
+# WARN: dependencies of SHTOOLS...
+find_package(BLAS REQUIRED)
+find_package(LAPACK REQUIRED)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(FFTW3 REQUIRED IMPORTED_TARGET fftw3)
+
+add_library(SHTOOLS::SHTOOLS STATIC IMPORTED GLOBAL)  # TODO: add to rest code NAMESPACE::TARGET notaton
+set_target_properties(SHTOOLS::SHTOOLS PROPERTIES
+    IMPORTED_LOCATION "${SHTOOLS_LIBRARY}"
+    INTERFACE_INCLUDE_DIRECTORIES "${SHTOOLS_INCLUDE_DIR}"
+)
+add_dependencies(SHTOOLS::SHTOOLS shtools_build)
+
+target_link_libraries(SHTOOLS::SHTOOLS INTERFACE
+    PkgConfig::FFTW3
+    ${LAPACK_LIBRARIES}
+    ${BLAS_LIBRARIES}
+    gfortran
+)
+
 # ===== BUILD PROJECT =====
 
 # TEST
@@ -140,11 +194,22 @@ target_include_directories(math PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}
 )
 
+add_library(mercury_grav_potencial
+	messenger/mercury_grav.cpp
+	messenger/external/grav.cpp
+)
+target_include_directories(mercury_grav_potencial PRIVATE
+	${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(mercury_grav_potencial
+	PRIVATE SHTOOLS::SHTOOLS
+)
+
 add_library(messenger_model messenger/model.cpp)
 target_include_directories(messenger_model PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}
 )
-target_link_libraries(messenger_model PRIVATE math lib_cspice)
+target_link_libraries(messenger_model PRIVATE math lib_cspice mercury_grav_potencial)
 
 add_library(dsn_data resources/dsn.cpp)
 target_include_directories(dsn_data PRIVATE
@@ -184,3 +249,30 @@ target_link_libraries(stage2_solve_lte PRIVATE
     lib_sofa
     lib_qd
 )
+
+add_executable(stage3_compute_f2
+    stage3_compute_f2.cpp
+    ode/rk8.cpp
+    interpolation/cubic_spline.cpp
+    messenger/orbit.cpp
+)
+target_include_directories(stage3_compute_f2 PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(stage3_compute_f2 PRIVATE
+	dsn_data
+	lighttime
+    messenger_model
+    math
+    lib_cspice
+    lib_sofa
+    lib_qd
+)
+
+# add_executable(fake_main_to_build_shtools messenger/mercury_grav.cpp messenger/external/grav.cpp)
+# target_include_directories(fake_main_to_build_shtools PRIVATE
+#    ${CMAKE_CURRENT_SOURCE_DIR}
+#)
+# target_link_libraries(fake_main_to_build_shtools PRIVATE SHTOOLS::SHTOOLS)
+
+

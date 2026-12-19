@@ -1,4 +1,5 @@
 #include <messenger/orbit.hpp>
+#include <iostream>
 
 
 BodyPosition ComputeMessengerOrbit(
@@ -18,6 +19,10 @@ BodyPosition ComputeMessengerOrbit(
     std::vector<double> mercury_state(messenger_model::STATE_LEN);
     std::vector<double> times, x, y, z;
 
+    std::size_t step = 0;
+    const std::size_t total_steps = duration_hours * 3600 / step_seconds;
+    std::cerr << "Orbit integration: 0/" << total_steps << std::flush;
+
     for (const auto& state : orbit) {
         const double et = orbit.GetCurrentTime();
 
@@ -29,7 +34,14 @@ BodyPosition ComputeMessengerOrbit(
         x.push_back(mercury_state[0] + state[0]);
         y.push_back(mercury_state[1] + state[1]);
         z.push_back(mercury_state[2] + state[2]);
+
+        ++step;
+        if (step % 50 == 0 || step == total_steps) {
+            std::cerr << "\rOrbit integration: " << step << "/"
+                      << total_steps << std::flush;
+        }
     }
+    std::cerr << '\n';
 
     BodyPosition position;
     position.components.push_back(

@@ -3,10 +3,12 @@
  * @brief Stage 2: solution of Light-Time equations
  */
 
+#include "interpolation/cubic_spline.hpp"
 #include <iomanip>
 #include <iostream>
 #include <fstream>
-#include <map>
+#include <unordered_map>
+#include <unordered_set>
 #include <cmath>
 
 #include <messenger/orbit.hpp>
@@ -152,21 +154,21 @@ void CompareWithReference(const char* reference_path, const char* result_path) {
 	const auto spacecraft = ComputeMessengerOrbit(initial_et, step_seconds, duration_hours);
 
 	
-	// ----------------------------------------------------------------------------------------------------------------------------------
-	const auto eop = ReadEopInterpolants("eph/eop2.txt");
-	
-	std::map<int, BodyPosition> stations;
-	for (const auto& row : rows) {
-		auto station = stations.find(row.station_id);
-        if (station == stations.end()) {
-            const auto catalog = ReadDsnStation(row.station_id);
-            station = stations.emplace(
-                row.station_id, ComputeDsnPosition(catalog, eop, initial_et, step_seconds, duration_hours)
-            ).first;
-        }
+	std::unordered_map<int, BodyPosition> stations;
+	{
+		std::vector<int> ids;
+		std::unordered_set<int> seen_ids;
+		for (auto& row : rows) {
+			if (!seen_ids.contains(row.station_id)) {
+				ids.push_back(row.station_id);
+				seen_ids.emplace(row.station_id);
+			}
+		}
+		
+		// REFACTOR: do it for all DSN stations in a file???
+		
+		stations = ComputeDsnPositions(ids, initial_et, step_seconds, duration_hours);
 	}
-	// ---------------------------------------------------------------------------------------------------------------------------------- 
-	// TODO: move to DSN module as routine: parse all available DSN stations, return map: id -> BodyPosition
 	
     MaximumDifference downlink, uplink, transmission;
     std::vector<LightTimeComparison> results;
