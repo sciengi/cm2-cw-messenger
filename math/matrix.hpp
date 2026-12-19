@@ -49,7 +49,7 @@ struct Matrix : public IMatrixLike<TElement> {
     size_t GetColCount() const override { return col_count_; }
 
     const TElement& operator()(size_t i, size_t j) const override {
-        return data_[i * row_count_ + j];
+        return data_[i * col_count_ + j];
     };
 
     TElement&       operator()(size_t i, size_t j) override {

@@ -241,7 +241,6 @@ add_executable(stage2_solve_lte
     stage2_solve_lte.cpp
     ode/rk8.cpp
     interpolation/cubic_spline.cpp
-    messenger/orbit.cpp
 )
 target_include_directories(stage2_solve_lte PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
@@ -260,7 +259,6 @@ add_executable(stage3_compute_f2
     stage3_compute_f2.cpp
     ode/rk8.cpp
     interpolation/cubic_spline.cpp
-    messenger/orbit.cpp
 )
 target_include_directories(stage3_compute_f2 PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
@@ -282,4 +280,18 @@ target_link_libraries(stage3_compute_f2 PRIVATE
 #)
 # target_link_libraries(fake_main_to_build_shtools PRIVATE SHTOOLS::SHTOOLS)
 
+add_executable(test_hessian_approx test/test_hessian_approx.cpp ode/rk8.cpp)
+target_include_directories(test_hessian_approx PRIVATE
+	${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(test_hessian_approx PRIVATE
+	doppler
+	dsn_data
+	lighttime
+    messenger_model
+    math
+    lib_cspice
+    lib_sofa
+    lib_qd
+)
 
