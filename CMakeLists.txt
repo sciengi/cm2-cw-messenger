@@ -223,6 +223,12 @@ target_include_directories(lighttime PRIVATE
 )
 target_link_libraries(lighttime PRIVATE math)
 
+add_library(doppler messenger/doppler.cpp)
+target_include_directories(doppler PRIVATE
+	${CMAKE_CURRENT_SOURCE_DIR}
+)
+# target_link_libraries(doppler PRIVATE messenger)
+
 # STAGES
 
 add_executable(stage1_calculate_orbit stage1_calculate_orbit.cpp ode/rk8.cpp)
@@ -260,6 +266,7 @@ target_include_directories(stage3_compute_f2 PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
 target_link_libraries(stage3_compute_f2 PRIVATE
+	doppler
 	dsn_data
 	lighttime
     messenger_model
