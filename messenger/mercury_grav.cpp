@@ -27,7 +27,10 @@ namespace MercuryRotationModel {
 		-0.0000070428081559,
 		 0.0000026207804833,
 		 0.0000085672959642,
-		 
+		
+	// TASK: read 8 page article, change coeffs, try again report by letter, do stage4
+	// VR: same result
+		  
 	// NOTE: 0.0000155296537314 = e ** 7, assumed error o(e**7)
 	};
 	// TIP: pre-computed in `mercury_grav_g88_precomputation.py`

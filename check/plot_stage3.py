@@ -2,7 +2,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 data = np.genfromtxt(
-    "check/stage3_obs_minus_model.csv", delimiter=",", names=True
+    "./stage3_obs_minus_model.csv", delimiter=",", names=True
 )
 data = np.sort(np.atleast_1d(data), order="t3_et_s")
 errors = data["obs_minus_model_Hz"]
@@ -40,5 +40,5 @@ plt.ylabel("OBS - model, Гц")
 plt.title(f"RMS = {rms:.4f} Гц" + (" (без аномального наблюдения)" if invalid.any() else ""))
 plt.grid()
 plt.tight_layout()
-plt.savefig("check/stage3_residuals.png", dpi=150)
+plt.savefig("./stage3_residuals.png", dpi=150)
 plt.show()
