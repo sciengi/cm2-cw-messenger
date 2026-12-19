@@ -27,6 +27,7 @@ namespace messenger_model {
 	 */
 	void GetBodyState(const char* target, std::vector<double>& state, const char* observer, double obs_et);
 	
+	void ExtendStateWithIsochronicPart(std::vector<double>& state);
 }
 
 #endif

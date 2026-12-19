@@ -70,6 +70,68 @@ std::vector<double> ComputeNewtonAcceleration(const std::vector<double>& target_
 	return body_accel_newton;
 }
 
+void ComputeNewtonJacobian(
+    const std::vector<double>& messenger_ssb,
+    const std::vector<std::vector<double>>& bodies_ssb,
+    double G[3][3])
+{
+    for (size_t k = 0; k < bodies.size(); k++) {
+
+        double mu = bodies[k].mu;
+
+        double d[3];
+		for(size_t i = 0; i < 3; i ++){
+			d[i] = messenger_ssb[i] - bodies_ssb[k][i];
+		}
+
+		double d2 = d[0]*d[0] + d[1]*d[1] + d[2]*d[2];
+		double r = std::sqrt(d2);
+		double d3 = r * d2;
+		double d5 = d3 * d2;
+
+        for (size_t i = 0; i < 3; i++) {
+            for (size_t j = 0; j < 3; j++) {
+
+                double delta = (i == j) ? 1.0 : 0.0;
+
+				G[i][j] += mu * (3.0 * d[i] * d[j] / d5 - delta / d3);
+
+            }
+        }
+    }
+}
+
+void ComputeIsochronicDerivative(
+    const std::vector<double>& state,
+    const double G[3][3],
+    std::vector<double>& derivative)
+{
+    double B[6][6] = {};
+
+    for (size_t i = 0; i < 3; i++) {
+        B[i][i + 3] = 1.0;
+    }
+
+    for (size_t i = 0; i < 3; i++) {
+        for (size_t j = 0; j < 3; j++) {
+            B[i + 3][j] = G[i][j];
+        }
+    }
+
+    for (size_t i = 0; i < 6; i++) {
+        for (size_t j = 0; j < 6; j++) {
+
+            double sum = 0.0;
+
+            for (size_t k = 0; k < 6; k++) {
+                sum += B[i][k] * state[6 + 6*k + j];
+            }
+
+            derivative[6 + 6*i + j] = sum;
+        }
+    }
+}
+
 double ComputePotential(const std::vector<double>& target_ssb, int target_idx, const std::vector<std::vector<double>>& bodies_ssb){
 	double potential = 0;
 
@@ -186,16 +248,33 @@ void Derivative(const std::vector<double>& state, double t, std::vector<double>&
 		if (i < 3)	derivative[i] = state[i+3];
 		else	derivative[i] = a_mess_rel[i - 3];
 	}
+
+	if (state.size() == 42) {
+		double G[3][3] = {};
+
+		ComputeNewtonJacobian(messenger_ssb,bodies_ssb, G);
+
+		ComputeIsochronicDerivative(state, G, derivative);
+	}
 }
 
-void DerivativeWithIsochronicPart(const std::vector<double>& state, double t, std::vector<double>& derivative) {
-	
-	// TODO: derive the formulas
-	// TODO: move general part of computations to `_Derivative`
-	// TODO: in current Derivative write into state only pos + vec
-	// TODO: in DerivativeWithIsochronicPart extend this state with isochronic derivative matrix
-	// NOTE: probably this matrix will be 6x6, but with 2 zero 3x3 blocks
-	
+void DerivativeWithIsochronicPart(const std::vector<double>& state, double t, std::vector<double>& derivative)
+{
+    if (state.size() != 42 || derivative.size() != 42) {
+        throw std::invalid_argument("Extended state must contain 42 elements");
+    }
+
+    Derivative(state, t, derivative);
+}
+
+void ExtendStateWithIsochronicPart(std::vector<double>& state){
+	state.resize(42, 0);
+
+	for(size_t i = 0; i < 6; i++){
+		state[6 + 6*i + i] = 1.0;
+	}
+
 }
 
 } // namespace messenger_model
+

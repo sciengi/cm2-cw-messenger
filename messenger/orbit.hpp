@@ -9,6 +9,9 @@
 #include <vector>
 #include <concepts>
 #include <cassert>
+#include <iostream>
+#include <cmath>
+#include <stdexcept>
 
 #include <ode/ode.hpp>
 #include <messenger/model.hpp>
@@ -69,7 +72,11 @@ private:
 	 	  m_delta_sec(delta), m_end_step(hours * 3600 / delta),
 	 	  m_solver(initial_state, ModelDerivative) {
 	 		
-			assert(m_state.size() == messenger_model::STATE_LEN);  // FIXME: if add template change this
+			if constexpr (ModelDerivative == messenger_model::DerivativeWithIsochronicPart) {
+                assert(m_state.size() == messenger_model::STATE_WITH_ISOCHRONIC_DERIVATIVES_LEN);
+            } else {
+                assert(m_state.size() == messenger_model::STATE_LEN);
+            }
 	}
 
 	/** @brief Return current iteration state time (ET). */
@@ -94,6 +101,9 @@ BodyPosition ComputeMessengerOrbit(
     messenger_model::GetBodyState(
         "MESSENGER", messenger_state, "MERCURY", initial_et
     );
+
+    if constexpr (ModelDerivative == messenger_model::DerivativeWithIsochronicPart)
+        messenger_model::ExtendStateWithIsochronicPart(messenger_state);
 
     OrbitStateSequence<RK8, ModelDerivative> orbit(
         messenger_state, initial_et, step_seconds, duration_hours
@@ -127,5 +137,74 @@ BodyPosition ComputeMessengerOrbit(
     );
     return position;
 } 
+
+struct ExtendedOrbit {
+    BodyPosition position;
+    CompositeInterpolant velocity;
+    CompositeInterpolant isochronic;
+};
+
+inline ExtendedOrbit ComputeExtendedMessengerOrbit(
+    const std::vector<double>& initial_state,
+    double initial_et,
+    double step_seconds,
+    double duration_hours
+) {
+    if (initial_state.size() != messenger_model::STATE_LEN)
+        throw std::invalid_argument("Initial state must contain six elements");
+    if (!std::isfinite(initial_et) || !std::isfinite(step_seconds) ||
+        !std::isfinite(duration_hours) || step_seconds <= 0 ||
+        duration_hours * 3600 / step_seconds < 3)
+        throw std::invalid_argument("Invalid orbit interval");
+    std::vector<double> messenger_state = initial_state;
+    messenger_model::ExtendStateWithIsochronicPart(messenger_state);
+
+    OrbitStateSequence<RK8, messenger_model::DerivativeWithIsochronicPart> orbit(
+        messenger_state, initial_et, step_seconds, duration_hours
+    );
+
+    std::vector<double> mercury_state(messenger_model::STATE_LEN);
+    std::vector<double> times;
+    std::vector<std::vector<double>> values(42);
+
+    std::size_t step = 0;
+    const std::size_t total_steps = duration_hours * 3600 / step_seconds;
+    std::cerr << "Orbit integration: 0/" << total_steps << std::flush;
+    for (const auto& state : orbit) {
+        const double et = orbit.GetCurrentTime();
+        messenger_model::GetBodyState(
+            "MERCURY", mercury_state, "SOLAR SYSTEM BARYCENTER", et
+        );
+        times.push_back(et);
+        for (size_t i = 0; i < 6; ++i) {
+            values[i].push_back(mercury_state[i] + state[i]);
+        }
+        for (size_t i = 6; i < 42; ++i) {
+            values[i].push_back(state[i]);
+        }
+        ++step;
+        if (step % 50 == 0 || step == total_steps)
+            std::cerr << "\rOrbit integration: " << step << "/" << total_steps << std::flush;
+    }
+    std::cerr << '\n';
+
+    ExtendedOrbit result;
+    for (size_t i = 0; i < 3; ++i) {
+        result.position.components.push_back(
+            std::make_unique<CubicSplineInterpolant>(times, values[i])
+        );
+    }
+    for (size_t i = 3; i < 6; ++i) {
+        result.velocity.components.push_back(
+            std::make_unique<CubicSplineInterpolant>(times, values[i])
+        );
+    }
+    for (size_t i = 6; i < 42; ++i) {
+        result.isochronic.components.push_back(
+            std::make_unique<CubicSplineInterpolant>(times, values[i])
+        );
+    }
+    return result;
+}
 
 #endif

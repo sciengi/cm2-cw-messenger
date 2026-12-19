@@ -295,3 +295,6 @@ target_link_libraries(test_hessian_approx PRIVATE
     lib_qd
 )
 
+add_executable(test_isochronic test/test_isochronic.cpp ode/rk8.cpp)
+target_include_directories(test_isochronic PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(test_isochronic PRIVATE messenger_model lighttime math lib_cspice)
