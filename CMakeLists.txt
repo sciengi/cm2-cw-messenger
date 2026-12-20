@@ -280,11 +280,11 @@ target_link_libraries(stage3_compute_f2 PRIVATE
 #)
 # target_link_libraries(fake_main_to_build_shtools PRIVATE SHTOOLS::SHTOOLS)
 
-add_executable(test_hessian_approx test/test_hessian_approx.cpp ode/rk8.cpp)
-target_include_directories(test_hessian_approx PRIVATE
+add_executable(test_jacobian_approx test/test_jacobian_approx.cpp ode/rk8.cpp)
+target_include_directories(test_jacobian_approx PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}
 )
-target_link_libraries(test_hessian_approx PRIVATE
+target_link_libraries(test_jacobian_approx PRIVATE
 	doppler
 	dsn_data
 	lighttime
