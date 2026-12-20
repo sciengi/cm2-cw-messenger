@@ -183,7 +183,9 @@ public:
     }
 
     long double IntegrateWithWidth(int station_id, long double start_time,
-                                   long double width) const {
+                                   long double width,
+                                   long double* ft_s = nullptr,
+                                   long double* ft_e = nullptr) const {
         if (!std::isfinite(start_time) || !std::isfinite(width) || width <= 0)
             throw std::invalid_argument("Invalid precision width");
 
@@ -195,6 +197,7 @@ public:
         auto it = std::upper_bound(ramps.begin(), ramps.end(), start_time,
             [](long double t, const RampFileRecord& ramp) { return t < ramp.end_time; });
 
+        long double start_frequency = 0.0L;
         long double elapsed = 0.0L;
         long double integral = 0.0L;
 
@@ -211,10 +214,15 @@ public:
 
             const long double dt = std::min(remaining, available);
             const long double freq = it->start_freq + it->rate * (elapsed - ramp_start);
+            if (elapsed == 0.0L)
+                start_frequency = freq;
             integral += dt * (freq + it->rate * dt / 2);
 
-            if (remaining <= available)
+            if (remaining <= available) {
+                if (ft_s) *ft_s = start_frequency;
+                if (ft_e) *ft_e = freq + it->rate * dt;
                 return integral;
+            }
 
             elapsed = ramp_end;
         }
