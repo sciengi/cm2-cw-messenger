@@ -1,6 +1,7 @@
 #ifndef MATRIX_HPP
 #define MATRIX_HPP
 
+#include <stdexcept>
 #include <vector>
 #include <utility>
 #include <cmath>
@@ -164,7 +165,7 @@ Matrix<TElement> operator+(const IMatrixLike<TElement>& A, const IMatrixLike<TEl
         }
     }
 
-    return std::move(C);
+    return C;
 }
 
 template <typename TElement>
@@ -181,7 +182,7 @@ Matrix<TElement> operator*(const IMatrixLike<TElement>& A, const IMatrixLike<TEl
         }
     }
 
-    return std::move(C);
+    return C;
 }
 
 namespace matrix_ops {
@@ -195,7 +196,7 @@ namespace matrix_ops {
         assert(A.GetColCount() == B.GetRowCount());
         assert(out.GetRowCount() == A.GetRowCount() && out.GetColCount() == B.GetColCount());
         for (size_t i = 0; i < A.GetRowCount(); ++i) {
-            for (size_t j = 0; j < A.GetColCount(); ++j) {
+            for (size_t j = 0; j < B.GetColCount(); ++j) {
                 out(i, j) = TElement{};
                 for (size_t k = 0; k < A.GetColCount(); ++k) {
                     out(i, j) += A(i, k) * B(k, j);
@@ -253,6 +254,7 @@ namespace matrix_ops {
 				else if (i == j) {
 					TElement squared_sum{};
 					for (int k = 0; k <= i - 1; ++k) squared_sum += L(i, k) * L(i, k);
+					if (A(i, j) - squared_sum <= 0) throw std::runtime_error("SPD property broken for matrix A");
 					L(i, i) = std::sqrt(A(i, i) - squared_sum);
 				}
 				else {
@@ -274,7 +276,10 @@ namespace matrix_ops {
 		for (int k = 0; k < inv_T.GetColCount(); ++k) {
 			for (int i = 0; i < inv_T.GetRowCount(); ++i) {
 				if (i < k)       inv_T(i, k) = TElement{};   // i.e. zero
-				else if (i == k) inv_T(k, k) = 1 / T(k, k);  // FIXME:
+				else if (i == k) {
+					inv_T(k, k) = 1 / T(k, k);  // FIXME:
+					if (!std::isfinite(inv_T(k, k))) throw std::invalid_argument("Triangular has zero on diagonal");
+				}
 				else {
 					TElement sum{};
 					for (int p = k; p <= i - 1; ++p) sum += T(i, p) * inv_T(p, k);

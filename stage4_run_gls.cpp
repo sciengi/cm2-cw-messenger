@@ -11,6 +11,7 @@
 #include <resources/dsn.hpp>
 #include <messenger/orbit.hpp>
 #include <messenger/doppler.hpp>
+#include <stdexcept>
 
 using namespace messenger;
 using namespace doppler;
@@ -30,6 +31,19 @@ std::ostream& operator<<(std::ostream& stream, const std::vector<T>& v) {
 		stream << v.back();	
 	}
 	return stream;
+}
+
+template <typename TElement>
+std::ostream& operator<<(std::ostream& stream, const IMatrixLike<TElement>& mat) {
+    stream << "Matrix " << mat.GetRowCount() << 'x' << mat.GetColCount() << std::endl;
+    for (size_t i = 0; i < mat.GetRowCount(); ++i) {
+        for (size_t j = 0; j < mat.GetColCount(); ++j) {
+            stream << mat(i, j) << ' ';
+        }
+        stream << '\n';
+    }
+
+    return stream;
 }
 
 
@@ -79,12 +93,14 @@ int main() {
 	result_csv << "gls_step residuals_norm residual_max beta" << std::endl;
 	result_csv << std::setprecision(std::numeric_limits<long double>::max_digits10);
 	
+	std::cerr << "INITIAL_BETA: " << beta << std::endl;
+	
 	size_t gls_step = 0;
-	const size_t STOP_AT_STEP = 10; 
+	const size_t STOP_AT_STEP = 1; 
 	while (true) {
 		const auto orbit = ComputeExtendedMessengerOrbit(beta, initial_et, step, duration_hours);
 		const auto stations = ComputeDsnPositions(ids, initial_et, step, duration_hours);
-
+		
 		size_t row_index = 0;
 		for (const auto& record : records) {
 			try { 
@@ -93,13 +109,16 @@ int main() {
 				residuals[row_index] = record.obs_F2 - model;  // FIXME: long double -> double implicit cast
 				
 				const auto row = ComputeARow(record, orbit, stations, details);
-				for (size_t j = 0; j < A.GetColCount(); ++j)
+				for (size_t j = 0; j < A.GetColCount(); ++j) {
+					if (!std::isfinite(row[j])) throw std::runtime_error("A matrix has a not finite value!");		
 					A(row_index, j) = row[j];
+				}
+				++row_index;
 
-			    } catch (const std::exception& e) {
-			        std::cerr << "ERROR: on line " << record.line_number << ": " << e.what() << std::endl;
-					throw e;  // = terminate a program
-			    }
+		    } catch (const std::exception& e) {
+		        std::cerr << "ERROR: on line " << record.line_number << ": " << e.what() << std::endl;
+				throw e;  // = terminate a program
+		    }
 		}
 		
 		result_csv << gls_step << ' ' << Norm(residuals) << ' ' 
@@ -108,13 +127,41 @@ int main() {
 		if(gls_step > STOP_AT_STEP)
 			break;
 		
+		std::cerr << "ITERATION REPORT ============================================================== " << gls_step << std::endl;
+		
+		/*
+		for (size_t i = 0; i < 7; ++i) {
+		    std::cerr << "A row " << i << ": ";
+		    for (size_t j = 0; j < A.GetColCount(); ++j) std::cerr << A(i, j) << ' ';
+		    std::cerr << std::endl;
+		}
+		*/
+				
 		prev_beta = beta;
+		std::cerr << "prev_beta  = " << prev_beta << std::endl;
+		
 		matrix_ops::Product(TransposeMatView(A), A, ATA);  // NOTE: concrete for A^TA can make less computations
+		// std::cerr << "ATA = " << std::endl << ATA << std::endl;
+		
 		matrix_ops::CholeskyInverse(ATA, ATA_inverse);
+		// std::cerr << "ATA inverse = " << std::endl << ATA_inverse << std::endl;
+		
 		matrix_ops::Product(ATA_inverse, TransposeMatView(A), A_to_residuals);
 		matrix_ops::Product(A_to_residuals, residuals, delta_beta);
+		
+		for (size_t i = 0; i < A_to_residuals.GetRowCount(); ++i) {
+			for (size_t j = 0; j < A_to_residuals.GetColCount(); ++j) { 
+				if (!std::isfinite(A_to_residuals(i, j))) {
+					std::cerr << i << ' ' << j << std::endl;
+					throw std::runtime_error("Found not finite value in A_to_residuals!");
+				}
+			}
+		}
+		
 		for (size_t i = 0; i < beta.size(); ++i) beta[i] = prev_beta[i] - delta_beta[i];
-
+		std::cerr << "delta_beta = " << delta_beta << std::endl;
+		std::cerr << "      beta = " <<       beta << std::endl;	
+		
 		++gls_step;
 	}
 	

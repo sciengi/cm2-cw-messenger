@@ -99,6 +99,19 @@ double CubicSplineInterpolant::ComputeCubicAtInterval(size_t interval_index, dou
 CubicSplineInterpolant::CubicSplineInterpolant(std::span<const double> x_val, std::span<const double> f_val) {
 	assert(x_val.size() >= 3);
 	FindCoeffs(x_val, f_val);
+	
+	for (size_t i = 0; i + 1 < x_val.size(); ++i) {
+	        if (!(x_val[i] < x_val[i + 1])) {
+	            throw std::invalid_argument("CubicSpline: x must be strictly increasing");
+	        }
+	        if (!std::isfinite(x_val[i]) || !std::isfinite(f_val[i])) {
+	            throw std::invalid_argument("CubicSpline: non-finite input");
+	        }
+	    }
+    if (!std::isfinite(x_val.back()) || !std::isfinite(f_val.back())) {
+        throw std::invalid_argument("CubicSpline: non-finite input");
+    }
+	
 	PrepareCoeffs();
 }
 
@@ -114,6 +127,7 @@ double CubicSplineInterpolant::operator()(double x) {
 		return ComputeCubicAtInterval(FindIntervalOfPoint(x), x);
 	}
 	
+	assert(false && "CubicSplineInterpolant::operator(): x not in interval...");
 	return std::numeric_limits<double>::quiet_NaN(); // DEV: maybe throw exception (or assert)?
 }
 
