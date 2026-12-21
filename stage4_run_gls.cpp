@@ -1,56 +1,122 @@
+
+
 #include <iostream>
+#include <iomanip>
+#include <fstream>
+#include <set>
+#include <algorithm>
+#include <cassert>
 
 #include <math/matrix.hpp>
+#include <resources/dsn.hpp>
+#include <messenger/orbit.hpp>
+#include <messenger/doppler.hpp>
+
+using namespace messenger;
+using namespace doppler;
 
 
-bool ShouldStop(size_t step) {
-	static const size_t STOP_AT_STEP = 10; 
-	return step == STOP_AT_STEP; 
+template<typename T>
+T Norm(const std::vector<T>& v) {
+	T result{};
+	for (size_t i = 0; i < v.size(); ++i) result += v[i] * v[i];
+	return result;
+}
+
+template<typename T>
+std::ostream& operator<<(std::ostream& stream, const std::vector<T>& v) {
+	if (!v.empty()) {
+		for (size_t i = 0; i < v.size() - 1; ++i) stream << v[i] << ' ';
+		stream << v.back();	
+	}
+	return stream;
 }
 
 
 
 int main() {
 	
-	// TODO: refactor stage3 F2 computations
+	const RampFileParser ramps;
+	const std::vector<ObservationReferenceRecord> records = ObservationFile().Records();  // NOTE: only copy available
 	
-	// var initial_state (beta) = ...
+	long double first_tai = std::numeric_limits<long double>::infinity();
+	long double last_tai = -std::numeric_limits<long double>::infinity();
+
+	std::set<int> station_ids;
+	for (const auto& record : records) {
+	    first_tai = std::min(first_tai, record.t3_tai - record.compression_time / 2);
+	    last_tai = std::max(last_tai, record.t3_tai + record.compression_time / 2);
+	    station_ids.insert(record.recv_id);
+	    station_ids.insert(record.transm_id);
+	}	
+	const std::vector<int> ids(station_ids.begin(), station_ids.end());
+
+	
+	const double step           = 60.0;
+	const double initial_et     = static_cast<double>(std::floor(TaiToTdb(first_tai) - 1860.0L));  // FIXME: why not original point?
+	const long double end_et    = TaiToTdb(last_tai) + 240.0L;
+	const double duration_hours = static_cast<double>(
+	    std::ceil((end_et - initial_et) / step) * step / 3600);
+	// FIXME: why initial_et is double, end_et is long double???
+
+	std::vector<double> prev_beta(6);
+	std::vector<double> beta(6);
+	std::vector<double> delta_beta(6);
+	messenger_model::GetBodyState("MESSENGER", beta, "MERCURY", initial_et);
+	
+		
+	std::vector<double> residuals(records.size());
+	// using MatT = Matrix<long double>;
+	Mat A(records.size(), 6);
+	Mat ATA(6, 6);
+	Mat ATA_inverse(6, 6);
+	Mat A_to_residuals(6, records.size());
+	
+	const char* RESULT_PATH = "check/stage4_result.csv"; 
+	std::ofstream result_csv(RESULT_PATH);
+	if (!result_csv)
+		throw std::runtime_error("Cannot open output CSV");
+	result_csv << "gls_step residuals_norm residual_max beta" << std::endl;
+	result_csv << std::setprecision(std::numeric_limits<long double>::max_digits10);
 	
 	size_t gls_step = 0;
-		
+	const size_t STOP_AT_STEP = 10; 
 	while (true) {
-		// TODO: 
-		// - compute orbit with given initial_state (k x 6 = k vector)
-		// - save isochronic derivatives from RK  (k x 6 x 6 = k matrixes)
-		// - interpolate ALL
+		const auto orbit = ComputeExtendedMessengerOrbit(beta, initial_et, step, duration_hours);
+		const auto stations = ComputeDsnPositions(ids, initial_et, step, duration_hours);
+
+		size_t row_index = 0;
+		for (const auto& record : records) {
+			try { 
+				DopplerDetails details;
+				const long double model = ComputeModelF2(record, ramps, orbit.position, stations, &details);
+				residuals[row_index] = record.obs_F2 - model;  // FIXME: long double -> double implicit cast
+				
+				const auto row = ComputeARow(record, orbit, stations, details);
+				for (size_t j = 0; j < A.GetColCount(); ++j)
+					A(row_index, j) = row[j];
+
+			    } catch (const std::exception& e) {
+			        std::cerr << "ERROR: on line " << record.line_number << ": " << e.what() << std::endl;
+					throw e;  // = terminate a program
+			    }
+		}
 		
-		// TODO: 
-		// - compare orbit with reference, aggregate
+		result_csv << gls_step << ' ' << Norm(residuals) << ' ' 
+				   << *std::max_element(residuals.begin(), residuals.end()) << ' ' << beta << std::endl;
 		
-		// TODO:
-		// - prepare to LT equation solving (i.e. interpolate current orbit, ...)
-		// - compute model F2 (m numbers)
-		// - save freq_t pairs (m * 2 numbers)
+		if(gls_step > STOP_AT_STEP)
+			break;
 		
-		// TODO: 
-		// - compute F2 error, "r"
-		
-		// TODO: some logging, metrics to monitor a process
-		
-		if (ShouldStop(gls_step)) break;
-		
-		// TODO: compute matrix A (m x 6) via interpolated isochonic derivatives
-		
-		// TODO: add A^TA "fast" computation
-		// TODO: add Choletsky inversion
-		
-		// TODO: perform a GLS step -> change initial_state
-		
+		prev_beta = beta;
+		matrix_ops::Product(TransposeMatView(A), A, ATA);  // NOTE: concrete for A^TA can make less computations
+		matrix_ops::CholeskyInverse(ATA, ATA_inverse);
+		matrix_ops::Product(ATA_inverse, TransposeMatView(A), A_to_residuals);
+		matrix_ops::Product(A_to_residuals, residuals, delta_beta);
+		for (size_t i = 0; i < beta.size(); ++i) beta[i] = prev_beta[i] - delta_beta[i];
+
 		++gls_step;
 	}
 	
-	// TODO: out result
-	// - final initial_state (=\beta)
-	// - final "r"
-	// - gls "history" as aggregated metrics
+	std::cout << "See result in" << std::quoted(RESULT_PATH) << std::endl;
 }

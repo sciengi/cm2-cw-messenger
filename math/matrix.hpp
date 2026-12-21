@@ -1,9 +1,9 @@
 #ifndef MATRIX_HPP
 #define MATRIX_HPP
 
-#include <climits>
 #include <vector>
 #include <utility>
+#include <cmath>
 #include <cassert>
 
 /** @brief Matrix like element access interface. */
@@ -17,7 +17,7 @@ struct IMatrixLike {
 
     virtual size_t GetRowCount() const = 0;
     virtual size_t GetColCount() const = 0;
-    // virtual std::tuple<size_t, size_t> GetShape() const = 0; 
+    virtual std::tuple<size_t, size_t> GetShape() const { return std::tie(GetRowCount(), GetColCount()); } 
 
     bool IsSquare() const { return GetRowCount() == GetColCount(); }
 
@@ -226,6 +226,62 @@ namespace matrix_ops {
     }
 
 	// TODO: rewrite operator overloading with this functions
+	
+	
+	template <typename TElement>
+	void CholeskyFactor(const IMatrixLike<TElement>& A, IMatrixLike<TElement>& L) {
+		// assert(A is SPD)
+		assert(A.IsSquare() && L.IsSquare());
+		assert(A.GetRowCount() == L.GetRowCount());
+		
+		for (size_t i = 0; i < L.GetRowCount(); ++i) {
+			for (size_t j = 0; j < L.GetColCount(); ++j) {
+				if (i < j)       L(i, j) = 0;
+				else if (i == j) {
+					TElement squared_sum{};
+					for (size_t k = 0; k <= i - 1; ++k) squared_sum += L(i, k) * L(i, k);
+					L(i, i) = std::sqrt(A(i, i) - squared_sum);
+				}
+				else {
+					TElement sum{};
+					for (size_t k = 0; k <= j - 1; ++k) sum += L(i, k) * L(j, k);
+					L(i, j) = (A(i, j) - sum) / L(j, j);
+				}
+			}
+		}
+	}
+
+	template <typename TElement>
+	void InverseTriangular(const IMatrixLike<TElement>& T, IMatrixLike<TElement>& inv_T) {
+		assert(T.IsSquare() && inv_T.IsSquare());
+		assert(T.GetRowCount() == inv_T.GetRowCount());
+		
+		for (size_t k = 0; k < inv_T.GetColCount(); ++k) {
+			for (size_t i = 0; i < inv_T.GetRowCount(); ++i) {
+				if (i < k)       inv_T(i, k) = TElement{};   // i.e. zero
+				else if (i == k) inv_T(k, k) = 1 / T(k, k);  // FIXME:
+				else {
+					TElement sum{};
+					for (size_t p = k; p <= i - 1; ++p) sum += T(i, p) * inv_T(p, k);
+					inv_T(i, k) = -sum / T(i, i);
+				} 
+			}
+		}
+	}
+
+	template <typename TElement>
+	void CholeskyInverse(const IMatrixLike<TElement>& A, IMatrixLike<TElement>& inv_A) {
+		assert(A.IsSquare());
+		assert(inv_A.IsSquare() && inv_A.GetRowCount() == A.GetRowCount());
+		
+		// TODO: special triangular matrix view
+		
+		Matrix<TElement> L(A.GetRolCount(), A.GetColCount()), 
+		             inv_L(L.GetRowCount(), L.GetRowCount());
+		CholeskyFactor(A, L);
+		InverseTriangular(L, inv_L);
+		matrix_ops::Product(TransposedMatrixView<TElement>(inv_L), inv_L, inv_A);		
+	}
 	
 };
 
