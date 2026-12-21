@@ -1,17 +1,17 @@
 
-
 #include <iostream>
 #include <iomanip>
 #include <fstream>
 #include <set>
 #include <algorithm>
 #include <cassert>
+#include <stdexcept>
 
 #include <math/matrix.hpp>
 #include <resources/dsn.hpp>
 #include <messenger/orbit.hpp>
 #include <messenger/doppler.hpp>
-#include <stdexcept>
+
 
 using namespace messenger;
 using namespace doppler;
@@ -51,7 +51,8 @@ std::ostream& operator<<(std::ostream& stream, const IMatrixLike<TElement>& mat)
 int main() {
 	
 	const RampFileParser ramps;
-	const std::vector<ObservationReferenceRecord> records = ObservationFile().Records();  // NOTE: only copy available
+	std::vector<ObservationReferenceRecord> records = ObservationFile().Records();  // NOTE(c++): only copy available	
+	records.erase(records.begin() + 82);  // NOTE(data): remove very bad record
 	
 	long double first_tai = std::numeric_limits<long double>::infinity();
 	long double last_tai = -std::numeric_limits<long double>::infinity();
@@ -76,6 +77,8 @@ int main() {
 	std::vector<double> prev_beta(6);
 	std::vector<double> beta(6);
 	std::vector<double> delta_beta(6);
+	std::vector<double> delta_beta_scaled(6);
+	
 	messenger_model::GetBodyState("MESSENGER", beta, "MERCURY", initial_et);
 	
 		
@@ -96,7 +99,7 @@ int main() {
 	std::cerr << "INITIAL_BETA: " << beta << std::endl;
 	
 	size_t gls_step = 0;
-	const size_t STOP_AT_STEP = 1; 
+	const size_t STOP_AT_STEP = 11; 
 	while (true) {
 		const auto orbit = ComputeExtendedMessengerOrbit(beta, initial_et, step, duration_hours);
 		const auto stations = ComputeDsnPositions(ids, initial_et, step, duration_hours);
@@ -121,46 +124,66 @@ int main() {
 		    }
 		}
 		
-		result_csv << gls_step << ' ' << Norm(residuals) << ' ' 
-				   << *std::max_element(residuals.begin(), residuals.end()) << ' ' << beta << std::endl;
+		std::cerr << "ITERATION REPORT " << gls_step << " ============================================================== " << std::endl;
 		
-		if(gls_step > STOP_AT_STEP)
-			break;
+		// ------------------------------ STATISTIC ------------------------------
+		size_t max_idx = 0;
+		double max_r = 0;
+		for (size_t i = 0; i < residuals.size(); ++i)
+		    if (std::abs(residuals[i]) > max_r) { max_r = std::abs(residuals[i]); max_idx = i; }
+			
+		std::cerr << "max residual: idx=" << max_idx 
+		          << " line="             << records[max_idx].line_number
+		          << " obs_F2="           << records[max_idx].obs_F2
+		          << " residual="         << residuals[max_idx] << std::endl;
+
+		std::vector<double> abs_r;
+		for (double r : residuals) abs_r.push_back(std::abs(r));
+		std::sort(abs_r.begin(), abs_r.end());
+		std::cerr << "abs residuals: min=" << abs_r.front() 
+		          << " median=" << abs_r[abs_r.size()/2]
+		          << " p99=" << abs_r[abs_r.size()*99/100]
+		          << " max=" << abs_r.back() << std::endl;
 		
-		std::cerr << "ITERATION REPORT ============================================================== " << gls_step << std::endl;
-		
-		/*
-		for (size_t i = 0; i < 7; ++i) {
-		    std::cerr << "A row " << i << ": ";
-		    for (size_t j = 0; j < A.GetColCount(); ++j) std::cerr << A(i, j) << ' ';
-		    std::cerr << std::endl;
-		}
-		*/
-				
+		double residuals_norm = Norm(residuals);
+		std::cerr << "residuals_norm=" << residuals_norm << std::endl;
+		result_csv << gls_step << ' ' << residuals_norm << ' ' << residuals[max_idx] << ' ' << beta << std::endl;
+				  
+		// -----------------------------------------------------------------------
+				   
+		if (gls_step == STOP_AT_STEP) break;			
+				   	
 		prev_beta = beta;
-		std::cerr << "prev_beta  = " << prev_beta << std::endl;
 		
-		matrix_ops::Product(TransposeMatView(A), A, ATA);  // NOTE: concrete for A^TA can make less computations
-		// std::cerr << "ATA = " << std::endl << ATA << std::endl;
-		
-		matrix_ops::CholeskyInverse(ATA, ATA_inverse);
-		// std::cerr << "ATA inverse = " << std::endl << ATA_inverse << std::endl;
-		
-		matrix_ops::Product(ATA_inverse, TransposeMatView(A), A_to_residuals);
-		matrix_ops::Product(A_to_residuals, residuals, delta_beta);
-		
-		for (size_t i = 0; i < A_to_residuals.GetRowCount(); ++i) {
-			for (size_t j = 0; j < A_to_residuals.GetColCount(); ++j) { 
-				if (!std::isfinite(A_to_residuals(i, j))) {
-					std::cerr << i << ' ' << j << std::endl;
-					throw std::runtime_error("Found not finite value in A_to_residuals!");
-				}
-			}
+		std::vector<double> scale(6);
+		for (size_t j = 0; j < 6; ++j) {
+		    double norm = 0;
+		    for (size_t i = 0; i < A.GetRowCount(); ++i) norm += A(i, j) * A(i, j);
+		    scale[j] = std::sqrt(norm);
+		    if (scale[j] == 0) scale[j] = 1;
 		}
 		
+		Mat A_scaled(A.GetRowCount(), 6);
+		for (size_t i = 0; i < A.GetRowCount(); ++i)
+		    for (size_t j = 0; j < 6; ++j)
+		        A_scaled(i, j) = A(i, j) / scale[j];
+
+		matrix_ops::Product(TransposeMatView(A_scaled), A_scaled, ATA);
+		matrix_ops::CholeskyInverse(ATA, ATA_inverse);
+		matrix_ops::Product(ATA_inverse, TransposeMatView(A_scaled), A_to_residuals);
+		matrix_ops::Product(A_to_residuals, residuals, delta_beta_scaled);
+
+		for (size_t j = 0; j < 6; ++j) delta_beta[j] = delta_beta_scaled[j] / scale[j];
+
+
+		// ------------------------------ COMPUTATION RESULT  ------------------------------
 		for (size_t i = 0; i < beta.size(); ++i) beta[i] = prev_beta[i] - delta_beta[i];
-		std::cerr << "delta_beta = " << delta_beta << std::endl;
-		std::cerr << "      beta = " <<       beta << std::endl;	
+		std::cerr << "prev_beta         = " << prev_beta << std::endl;
+		std::cerr << "scale             = " << scale << std::endl;	
+		std::cerr << "delta_beta_scaled = " << delta_beta_scaled << std::endl;
+		std::cerr << "delta_beta        = " << delta_beta << std::endl;
+		std::cerr << "      beta        = " <<       beta << std::endl;
+		std::cerr << std::endl;
 		
 		++gls_step;
 	}
