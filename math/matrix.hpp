@@ -17,13 +17,26 @@ struct IMatrixLike {
 
     virtual size_t GetRowCount() const = 0;
     virtual size_t GetColCount() const = 0;
-    virtual std::tuple<size_t, size_t> GetShape() const { return std::tie(GetRowCount(), GetColCount()); } 
+    // virtual std::tuple<size_t, size_t> GetShape() const { return std::tie(GetRowCount(), GetColCount()); } 
 
     bool IsSquare() const { return GetRowCount() == GetColCount(); }
 
     // TODO: row/col/el iterators
 
     virtual ~IMatrixLike() = default;
+	
+	bool operator==(const IMatrixLike<TElement>& other) {
+		if (this->GetRowCount() != other.GetRowCount() || this->GetColCount() != other.GetColCount())
+			return false;
+		
+		for (size_t i = 0; i < this->GetRowCount(); ++i) {
+			for (size_t j = 0; j < this->GetColCount(); ++j) {
+				if ((*this)(i, j) != other(i, j)) return false;
+			}
+		}
+		
+		return true;
+	}
 };
 
 /** @brief Row-major matrix. */
@@ -178,7 +191,7 @@ namespace matrix_ops {
      * @warning `out` cant be neither A or B. 
      */
     template <typename TElement>
-    void Product(const IMatrixLike<TElement>& A, const IMatrixLike<TElement>& B, Matrix<TElement>& out) {
+    void Product(const IMatrixLike<TElement>& A, const IMatrixLike<TElement>& B, IMatrixLike<TElement>& out) {
         assert(A.GetColCount() == B.GetRowCount());
         assert(out.GetRowCount() == A.GetRowCount() && out.GetColCount() == B.GetColCount());
         for (size_t i = 0; i < A.GetRowCount(); ++i) {
@@ -214,7 +227,7 @@ namespace matrix_ops {
      * @note `out` can be `A` or `B` (in-place operation)
      */
     template <typename TElement>
-    void Sum(const Matrix<TElement>& A, const Matrix<TElement>& B, Matrix<TElement>& out) {
+    void Sum(const IMatrixLike<TElement>& A, const IMatrixLike<TElement>& B, IMatrixLike<TElement>& out) {
         assert(A.GetRowCount() == B.GetRowCount());
         assert(A.GetColCount() == B.GetColCount());
         assert(out.GetRowCount() == A.GetRowCount());
@@ -234,21 +247,23 @@ namespace matrix_ops {
 		assert(A.IsSquare() && L.IsSquare());
 		assert(A.GetRowCount() == L.GetRowCount());
 		
-		for (size_t i = 0; i < L.GetRowCount(); ++i) {
-			for (size_t j = 0; j < L.GetColCount(); ++j) {
+		for (int i = 0; i < L.GetRowCount(); ++i) {
+			for (int j = 0; j < L.GetColCount(); ++j) {
 				if (i < j)       L(i, j) = 0;
 				else if (i == j) {
 					TElement squared_sum{};
-					for (size_t k = 0; k <= i - 1; ++k) squared_sum += L(i, k) * L(i, k);
+					for (int k = 0; k <= i - 1; ++k) squared_sum += L(i, k) * L(i, k);
 					L(i, i) = std::sqrt(A(i, i) - squared_sum);
 				}
 				else {
 					TElement sum{};
-					for (size_t k = 0; k <= j - 1; ++k) sum += L(i, k) * L(j, k);
+					for (int k = 0; k <= j - 1; ++k) sum += L(i, k) * L(j, k);
 					L(i, j) = (A(i, j) - sum) / L(j, j);
 				}
 			}
 		}
+		
+		// FIXME: size_t vs int and boundaries...
 	}
 
 	template <typename TElement>
@@ -256,13 +271,13 @@ namespace matrix_ops {
 		assert(T.IsSquare() && inv_T.IsSquare());
 		assert(T.GetRowCount() == inv_T.GetRowCount());
 		
-		for (size_t k = 0; k < inv_T.GetColCount(); ++k) {
-			for (size_t i = 0; i < inv_T.GetRowCount(); ++i) {
+		for (int k = 0; k < inv_T.GetColCount(); ++k) {
+			for (int i = 0; i < inv_T.GetRowCount(); ++i) {
 				if (i < k)       inv_T(i, k) = TElement{};   // i.e. zero
 				else if (i == k) inv_T(k, k) = 1 / T(k, k);  // FIXME:
 				else {
 					TElement sum{};
-					for (size_t p = k; p <= i - 1; ++p) sum += T(i, p) * inv_T(p, k);
+					for (int p = k; p <= i - 1; ++p) sum += T(i, p) * inv_T(p, k);
 					inv_T(i, k) = -sum / T(i, i);
 				} 
 			}
@@ -276,7 +291,7 @@ namespace matrix_ops {
 		
 		// TODO: special triangular matrix view
 		
-		Matrix<TElement> L(A.GetRolCount(), A.GetColCount()), 
+		Matrix<TElement> L(A.GetRowCount(), A.GetColCount()), 
 		             inv_L(L.GetRowCount(), L.GetRowCount());
 		CholeskyFactor(A, L);
 		InverseTriangular(L, inv_L);

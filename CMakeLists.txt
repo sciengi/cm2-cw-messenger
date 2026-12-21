@@ -187,6 +187,11 @@ target_include_directories(test_rk8 PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}
 )
 
+add_executable(test_cholesky test/test_cholesky.cpp)
+target_include_directories(test_cholesky PRIVATE
+	${CMAKE_CURRENT_SOURCE_DIR}
+)
+
 # MODULES
 
 add_library(math math/vec_ops.cpp)
