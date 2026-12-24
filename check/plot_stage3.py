@@ -1,8 +1,17 @@
 import matplotlib.pyplot as plt
 import numpy as np
 
+# FILEPATH = "./stage3_obs_minus_model.csv"
+# "./stage3_residuals.png
+# num = int(input())
+# FILEPATH = f'stage4/{num}.csv'
+# OUTNAME = f'stage4/{num}.png'
+
+FILEPATH = "./stage3_obs_minus_model.csv"
+OUTNAME = "final.png"
+
 data = np.genfromtxt(
-    "./stage3_obs_minus_model.csv", delimiter=",", names=True
+    FILEPATH, delimiter=",", names=True
 )
 data = np.sort(np.atleast_1d(data), order="t3_et_s")
 errors = data["obs_minus_model_Hz"]
@@ -36,9 +45,10 @@ time = (data["t3_et_s"] - data["t3_et_s"][0]) / 3600
 
 plt.plot(time[valid], errors[valid], ".", markersize=3)
 plt.xlabel("Время от первого наблюдения, ч")
+plt.xticks(list(range(25)))
 plt.ylabel("OBS - model, Гц")
 plt.title(f"RMS = {rms:.4f} Гц" + (" (без аномального наблюдения)" if invalid.any() else ""))
 plt.grid()
 plt.tight_layout()
-plt.savefig("./stage3_residuals.png", dpi=150)
+plt.savefig(OUTNAME, dpi=150)
 plt.show()

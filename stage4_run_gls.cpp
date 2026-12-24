@@ -4,6 +4,7 @@
 #include <fstream>
 #include <set>
 #include <algorithm>
+#include <utility>
 #include <cassert>
 #include <stdexcept>
 
@@ -53,7 +54,25 @@ int main() {
 	const RampFileParser ramps;
 	std::vector<ObservationReferenceRecord> records = ObservationFile().Records();  // NOTE(c++): only copy available	
 	records.erase(records.begin() + 82);  // NOTE(data): remove very bad record
+	std::vector<bool> mask(records.size(), true);
+	long double t3_initial = TaiToTdb(records[0].t3_tai);
+	for(size_t i = 0; i < records.size(); i++) {
+
+		auto& record = records[i];
+		auto hour = (TaiToTdb(record.t3_tai) - t3_initial) / 3600.0;
+		
+		if (hour >= 6 and hour <= 7 or hour >= 18 and hour <= 19)
+			mask[i] = false;
+	}
 	
+	std::erase_if(records, [&](const auto& elem) {
+		auto hour = (TaiToTdb(elem.t3_tai) - t3_initial) / 3600.0;
+		if (hour >= 6 and hour <= 7 or hour >= 18 and hour <= 19)
+			return true;
+		return false;
+	});
+
+
 	long double first_tai = std::numeric_limits<long double>::infinity();
 	long double last_tai = -std::numeric_limits<long double>::infinity();
 
@@ -99,7 +118,7 @@ int main() {
 	std::cerr << "INITIAL_BETA: " << beta << std::endl;
 	
 	size_t gls_step = 0;
-	const size_t STOP_AT_STEP = 11; 
+	const size_t STOP_AT_STEP = 5; 
 	while (true) {
 		const auto orbit = ComputeExtendedMessengerOrbit(beta, initial_et, step, duration_hours);
 		const auto stations = ComputeDsnPositions(ids, initial_et, step, duration_hours);
