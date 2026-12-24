@@ -4,6 +4,7 @@
 #include <vector>
 #include <span>
 #include <memory>
+#include <cmath>
 
 struct IInterpolant {
 	virtual ~IInterpolant() = default;

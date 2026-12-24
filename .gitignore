@@ -7,3 +7,5 @@
 *.zip
 .gitignore
 *.txt
+*.log
+*.csv

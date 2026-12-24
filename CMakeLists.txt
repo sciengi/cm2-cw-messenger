@@ -187,6 +187,11 @@ target_include_directories(test_rk8 PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}
 )
 
+add_executable(test_cholesky test/test_cholesky.cpp)
+target_include_directories(test_cholesky PRIVATE
+	${CMAKE_CURRENT_SOURCE_DIR}
+)
+
 # MODULES
 
 add_library(math math/vec_ops.cpp)
@@ -298,3 +303,23 @@ target_link_libraries(test_jacobian_approx PRIVATE
 add_executable(test_isochronic test/test_isochronic.cpp ode/rk8.cpp)
 target_include_directories(test_isochronic PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(test_isochronic PRIVATE messenger_model lighttime math lib_cspice)
+
+set_source_files_properties(stage4_run_gls.cpp PROPERTIES
+    COMPILE_OPTIONS "-g;-O0"
+)
+add_executable(stage4_run_gls
+	stage4_run_gls.cpp 
+    ode/rk8.cpp
+    interpolation/cubic_spline.cpp
+)
+target_include_directories(stage4_run_gls PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(stage4_run_gls PRIVATE 
+	doppler
+	dsn_data
+	lighttime
+    messenger_model
+    math
+    lib_cspice
+    lib_sofa
+    lib_qd
+)
